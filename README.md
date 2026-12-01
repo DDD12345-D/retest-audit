@@ -246,6 +246,15 @@ moon run --frozen --target js cmd/audit -- --export-blind-request "$f/splits.tsv
 
 将导出的 JSON 作为转录侧输入并保留原始文件。每项报告的 `request_sha256` 按 CLI 输出的 UTF-8 字节计算，包含末尾的 LF。改编码、格式化 JSON 或将请求拆装到某个提供商的协议后，实际发送字节另行留存。这里记录的是离线导出文件的摘要，提供商收到的请求和实际使用的模型由操作者核对。
 
+把收到的 JSON 答卷原样保存在入组表为该槽预留的位置。另填一份 UTF-8 TSV，列名依次为 `provider model model_version`。写明能够确认的版本，未知字段用 `unknown`。以下命令记录并核对试验、版本槽、模式、冻结文件、原始请求、答卷及来源声明。
+
+```sh
+moon run --frozen --target js cmd/audit -- --record-blind-response "$f/splits.tsv" "$f/set.tsv" set-freeze.json trial-006 a trial-006-a.request.json "$f/simulated-response-meta.tsv" > trial-006-a.receipt.json
+moon run --frozen --target js cmd/audit -- --verify-blind-response "$f/splits.tsv" "$f/set.tsv" set-freeze.json trial-006 a trial-006-a.request.json "$f/simulated-response-meta.tsv" trial-006-a.receipt.json
+```
+
+凭据可记录收到的任意字节，包括之后会被判为无效的答卷。未收到答卷时没有答卷凭据，配对报告仍保留该槽。模型与版本字段来自操作者的声明，凭据核对文件绑定关系。独立的评分和重放仍按冻结集合中的原始答卷文件运行。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。

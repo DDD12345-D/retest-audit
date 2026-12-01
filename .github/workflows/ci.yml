@@ -168,7 +168,7 @@ jobs:
           set_dir="$RUNNER_TEMP/blind-set/fixtures"
           mkdir -p "$set_dir"
           cp -R fixtures/blind fixtures/blind-set "$set_dir/"
-          find "$set_dir" -name 'response-*.json' -type f -delete
+          find "$set_dir" -type f \( -name 'response-?.json' -o -name 'response-invalid.json' \) -delete
           cohort="$set_dir/blind-set"
           cohort_args=("$cohort/splits.tsv" "$cohort/set.tsv")
           moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/freeze.json"
@@ -191,6 +191,23 @@ jobs:
           a_hash=$(sha256sum "$cohort/request-a.json" | cut -d' ' -f1)
           b_hash=$(sha256sum "$cohort/request-b.json" | cut -d' ' -f1)
           grep -qF "\"request_sha256\":{\"a\":\"$a_hash\",\"b\":\"$b_hash\"}" "$cohort/report.json"
+          receipt_args=("${cohort_args[@]}" "$cohort/freeze.json" trial-006 a "$cohort/request-a.json" "$cohort/simulated-response-meta.tsv")
+          moon run --frozen --target js cmd/audit -- --record-blind-response "${receipt_args[@]}" > "$cohort/receipt.json"
+          diff -u "$cohort/response-a-receipt.expected.json" "$cohort/receipt.json"
+          moon run --frozen --target js cmd/audit -- --verify-blind-response "${receipt_args[@]}" "$cohort/receipt.json" > "$cohort/receipt-replay.json"
+          diff -u "$cohort/receipt.json" "$cohort/receipt-replay.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-006 b "$cohort/request-a.json" "$cohort/simulated-response-meta.tsv" > "$cohort/receipt.stdout" 2> "$cohort/receipt.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/receipt.stdout"
+          grep -Fx 'request bytes do not match the frozen trial and variant' "$cohort/receipt.stderr"
+          printf '\n' >> "$cohort/trial-006/response-a.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --verify-blind-response "${receipt_args[@]}" "$cohort/receipt.json" > "$cohort/receipt.stdout" 2> "$cohort/receipt.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/receipt.stdout"
+          grep -Fx 'response receipt does not match request, response or metadata' "$cohort/receipt.stderr"
+          cp fixtures/blind-set/trial-006/response-a.json "$cohort/trial-006/"
           status=0
           moon run --frozen --target js cmd/audit -- --replay-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/replay.json" || status=$?
           test "$status" -eq 2

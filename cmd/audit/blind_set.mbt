@@ -144,9 +144,17 @@ fn export_blind_request(
   variant : String,
 ) -> String raise AnswerError {
   ignore(verify_blind_cohort_freeze(cohort, freeze_path))
-  for entry in cohort.entries {
+  cohort.entry(trial_id).trial.request(variant)
+}
+
+///|
+fn BlindCohort::entry(
+  self : BlindCohort,
+  trial_id : String,
+) -> BlindEntry raise AnswerError {
+  for entry in self.entries {
     if entry.trial.id == trial_id {
-      return entry.trial.request(variant)
+      return entry
     }
   }
   raise InvalidAnswer("blind request trial is not in the frozen set")
