@@ -3,12 +3,59 @@ extern "js" fn report_cli_error(message : String) -> Unit =
   #| (message) => { console.error(message); process.exitCode = 1; }
 
 ///|
+fn report_cli_usage() -> Unit {
+  report_cli_error("Invalid arguments. Run audit --help for usage.")
+}
+
+///|
 extern "js" fn report_incomplete_blind_trial() -> Unit =
   #| () => { process.exitCode = 2; }
 
 ///|
+fn cli_help() -> String {
+  (
+    #|Usage: audit [--] SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]
+    #|       audit --help | -h
+    #|       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json
+    #|       audit --batch MANIFEST.tsv [--json]
+    #|       audit --check-batch MANIFEST.tsv
+    #|       audit --check-splits SPLITS.tsv
+    #|       audit --check-evidence SOURCE.txt REFERENCE.tsv
+    #|       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY
+    #|       audit --import-answer MANIFEST.tsv
+    #|       audit --replay-answer MANIFEST.tsv RECEIPT.json
+    #|       audit --seal-holdout SPLITS.tsv MANIFEST.tsv
+    #|       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json
+    #|       audit --freeze-blind SPLITS.tsv PLAN.tsv
+    #|       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json
+    #|       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json
+    #|       audit --freeze-blind-set SPLITS.tsv SET.tsv
+    #|       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json
+    #|       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
+    #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
+    #|       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b
+    #|       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv
+    #|       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json
+  )
+}
+
+///|
 fn main raise {
   let args = @env.args()
+  let command = args.get(2).unwrap_or("")
+  if (command == "--help" || command == "-h") && args.length() == 3 {
+    println(cli_help())
+    return
+  }
+  if command != "--" {
+    for i in 3..<args.length() {
+      if args[i].has_prefix("-") &&
+        !(command == "--batch" && i == 4 && args[i] == "--json") {
+        report_cli_usage()
+        return
+      }
+    }
+  }
   if (args.length() == 10 && args[2] == "--record-blind-response") ||
     (args.length() == 11 && args[2] == "--verify-blind-response") {
     try {
@@ -190,24 +237,26 @@ fn main raise {
     println(@ledger.compare_batch(trials))
     return
   }
-  if args.length() != 5 && args.length() != 6 {
-    abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json\n       audit --freeze-blind SPLITS.tsv PLAN.tsv\n       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json\n       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json\n       audit --freeze-blind-set SPLITS.tsv SET.tsv\n       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json\n       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json\n       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json\n       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b\n       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv\n       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json",
-    )
+  let start = if command == "--" { 3 } else { 2 }
+  let inputs = args.length() - start
+  if (command.has_prefix("-") && command != "--") ||
+    (inputs != 3 && inputs != 4) {
+    report_cli_usage()
+    return
   }
   try {
-    let source = read_saved_file(args[2], "source").content
+    let source = read_saved_file(args[start], "source").content
     let reference = @ledger.parse_table(
-      read_saved_file(args[3], "reference").content,
+      read_saved_file(args[start + 1], "reference").content,
       reference=true,
     )
     let candidate = @ledger.parse_table(
-      read_saved_file(args[4], "candidate_a").content,
+      read_saved_file(args[start + 2], "candidate_a").content,
       reference=false,
     )
-    if args.length() == 6 {
+    if inputs == 4 {
       let second = @ledger.parse_table(
-        read_saved_file(args[5], "candidate_b").content,
+        read_saved_file(args[start + 3], "candidate_b").content,
         reference=false,
       )
       println(@ledger.compare_versions(source, reference, candidate, second))

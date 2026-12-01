@@ -14,6 +14,7 @@ moon check --frozen --deny-warn --target js
 moon build --frozen --target js
 moon test --frozen --deny-warn --target js
 moon test --frozen --deny-warn --target wasm
+moon run --frozen --target js cmd/audit -- --help
 moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/correct.tsv
 moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
 moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/converted.tsv
@@ -28,6 +29,8 @@ moon run --frozen --target js cmd/audit -- fixtures/incomplete.txt fixtures/inco
 | missing | 漏行、重复键、未测填零各一项，交互均方不可比 |
 
 每份 `*.expected.txt` 保存完整输出。CLI 成功读入且完成核对时以状态 0 退出，差异从报告读取。输入无效会报错。
+
+`--help` 和 `-h` 列出全部入口。未知选项或缺少参数时，CLI 在标准错误输出一行用法提示，并以状态 1 退出。文件名以 `-` 开头时可加 `./`。直接按位置传文件时，也可在所有文件名前加 `--`。
 
 ## 库的最小用法
 

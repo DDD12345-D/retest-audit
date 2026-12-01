@@ -35,6 +35,31 @@ jobs:
             moon build --frozen --target "$target"
             moon test --frozen --deny-warn --target "$target"
           done
+          cli=_build/js/debug/build/cmd/audit/audit.js
+          node "$cli" --help > "$RUNNER_TEMP/help.txt" 2> "$RUNNER_TEMP/help.stderr"
+          test ! -s "$RUNNER_TEMP/help.stderr"
+          grep -qF 'Usage: audit [--] SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]' "$RUNNER_TEMP/help.txt"
+          grep -qF 'audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json' "$RUNNER_TEMP/help.txt"
+          node "$cli" -h > "$RUNNER_TEMP/help-short.txt" 2> "$RUNNER_TEMP/help.stderr"
+          test ! -s "$RUNNER_TEMP/help.stderr"
+          diff -u "$RUNNER_TEMP/help.txt" "$RUNNER_TEMP/help-short.txt"
+          expect_usage_error() {
+            local status=0
+            node "$cli" "$@" > "$RUNNER_TEMP/usage.stdout" 2> "$RUNNER_TEMP/usage.stderr" || status=$?
+            test "$status" -eq 1
+            test ! -s "$RUNNER_TEMP/usage.stdout"
+            diff -u "$RUNNER_TEMP/usage.expected" "$RUNNER_TEMP/usage.stderr"
+          }
+          printf '%s\n' 'Invalid arguments. Run audit --help for usage.' > "$RUNNER_TEMP/usage.expected"
+          expect_usage_error
+          expect_usage_error --unknown a b
+          expect_usage_error --batch fixtures/batch.tsv --unknown
+          expect_usage_error --batch --json
+          expect_usage_error --show-evidence fixtures/main.txt fixtures/main-reference.tsv
+          expect_usage_error --help extra
+          expect_usage_error fixtures/main.txt fixtures/main-reference.tsv --unknown
+          node "$cli" -- fixtures/main.txt fixtures/main-reference.tsv fixtures/correct.tsv > "$RUNNER_TEMP/positional.txt"
+          diff -u fixtures/correct.expected.txt "$RUNNER_TEMP/positional.txt"
           moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv fixtures/correct.tsv > "$RUNNER_TEMP/pair.txt"
           diff -u fixtures/pair.expected.txt "$RUNNER_TEMP/pair.txt"
           moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv > "$RUNNER_TEMP/batch.txt"
