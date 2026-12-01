@@ -246,3 +246,23 @@ jobs:
           test "$status" -eq 1
           test ! -s "$cohort/replay.json"
           grep -Fx 'blind set freeze does not match the planned trials, inputs or rules' "$cohort/error.txt"
+          status=0
+          moon run --frozen --target js cmd/audit -- --diff-blind-set fixtures/blind-set/splits.tsv fixtures/blind-set/set.tsv fixtures/blind-set/freeze.expected.json fixtures/blind-set/score.expected.json > "$RUNNER_TEMP/legacy-diff.json" || status=$?
+          test "$status" -eq 2
+          grep -qF '"planned":3,"complete":1,"incomplete":2,"paired_delta_correct":2' "$RUNNER_TEMP/legacy-diff.json"
+          blind_diff=fixtures/blind-diff
+          diff_args=("$blind_diff/splits.tsv" "$blind_diff/set.tsv" "$RUNNER_TEMP/diff-freeze.json")
+          moon run --frozen --target js cmd/audit -- --freeze-blind-set "$blind_diff/splits.tsv" "$blind_diff/set.tsv" > "$RUNNER_TEMP/diff-freeze.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${diff_args[@]}" > "$RUNNER_TEMP/diff-score.json" || status=$?
+          test "$status" -eq 2
+          status=0
+          moon run --frozen --target js cmd/audit -- --diff-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/diff-output.json" || status=$?
+          test "$status" -eq 2
+          diff -u "$blind_diff/diff.expected.json" "$RUNNER_TEMP/diff-output.json"
+          sed 's/"planned":3/"planned":2/' "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/diff-edited.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --diff-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-edited.json" > "$RUNNER_TEMP/diff.stdout" 2> "$RUNNER_TEMP/diff.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/diff.stdout"
+          grep -Fx 'blind replay does not match the saved report and answer hashes' "$RUNNER_TEMP/diff.stderr"

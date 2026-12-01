@@ -1,0 +1,4 @@
+trial_id	source_group_id	split	source	reference	candidate
+trial-008	source-008	holdout	trial-008/source.txt	trial-008/reference.tsv	pending-008.json
+trial-009	source-009	holdout	trial-009/source.txt	trial-009/reference.tsv	pending-009.json
+trial-006	source-006	holdout	../blind-set/trial-006/source.txt	../blind-set/trial-006/reference.tsv	pending-006.json

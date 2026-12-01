@@ -167,7 +167,11 @@ fn score_blind_cohort(
   cohort : BlindCohort,
   freeze_path : String,
   replay : String?,
+  differences~ : Bool = false,
 ) -> (String, Bool) raise AnswerError {
+  if differences && replay is None {
+    raise InvalidAnswer("paired differences require a saved blind report")
+  }
   let freeze = verify_blind_cohort_freeze(cohort, freeze_path)
   let first : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
   let second : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
@@ -177,9 +181,12 @@ fn score_blind_cohort(
   let mut paired_a = 0
   let mut paired_b = 0
   let reports : Array[Json] = []
+  let comparisons : Array[Json] = []
   for entry in cohort.entries {
-    let (a, a_correct) = blind_slot(entry.trial, entry.first)
-    let (b, b_correct) = blind_slot(entry.trial, entry.second)
+    let (a, a_evaluation) = blind_slot(entry.trial, entry.first)
+    let (b, b_evaluation) = blind_slot(entry.trial, entry.second)
+    let a_correct = a_evaluation.map(fn(e) { e.score.correct_keys })
+    let b_correct = b_evaluation.map(fn(e) { e.score.correct_keys })
     let request_a = entry.trial.request("a")
     let request_b = entry.trial.request("b")
     let keys = entry.trial.reference.length()
@@ -211,6 +218,24 @@ fn score_blind_cohort(
         "delta_correct": delta,
       }),
     )
+    if differences {
+      let changes = match (a_evaluation, b_evaluation) {
+        (Some(a), Some(b)) => a.pair_key_changes_json(b)
+        _ => Json::null()
+      }
+      comparisons.push(
+        Json::object({
+          "trial_id": Json::string(entry.trial.id),
+          "source_group_id": Json::string(entry.trial.group),
+          "status": Json::string(status),
+          "reference_keys": Json::number(keys.to_double()),
+          "a_scored": Json::boolean(a_evaluation is Some(_)),
+          "b_scored": Json::boolean(b_evaluation is Some(_)),
+          "delta_correct": delta,
+          "changes": changes,
+        }),
+      )
+    }
   }
   let planned = cohort.entries.length()
   let complete = paired_trials == planned
@@ -244,5 +269,20 @@ fn score_blind_cohort(
     "trials": Json::array(reports),
   }).stringify()
   verify_blind_replay(report, replay)
+  if differences {
+    return (
+      Json::object({
+        "schema_version": Json::number(1.0),
+        "mode": Json::string(cohort.mode),
+        "freeze_sha256": Json::string(freeze.sha256),
+        "planned": Json::number(planned.to_double()),
+        "complete": Json::number(paired_trials.to_double()),
+        "incomplete": Json::number((planned - paired_trials).to_double()),
+        "paired_delta_correct": delta,
+        "trials": Json::array(comparisons),
+      }).stringify(),
+      complete,
+    )
+  }
   (report, complete)
 }

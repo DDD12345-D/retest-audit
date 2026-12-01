@@ -156,7 +156,7 @@ fn read_blind_splits(path : String) -> SavedFile raise AnswerError {
 }
 
 ///|
-fn blind_slot(trial : BlindTrial, path : String) -> (Json, Int32?) {
+fn blind_slot(trial : BlindTrial, path : String) -> (Json, @ledger.Evaluation?) {
   let file = read_file_with_sha256(path)
   let digest = if file[2] == "" { Json::null() } else { Json::string(file[2]) }
   let result : Result[@ledger.Evaluation, String] = if file[0] != "" {
@@ -177,7 +177,7 @@ fn blind_slot(trial : BlindTrial, path : String) -> (Json, Int32?) {
           "sha256": digest,
           "evaluation": evaluation.as_json(),
         }),
-        Some(evaluation.score.correct_keys),
+        Some(evaluation),
       )
     Err(message) =>
       (
@@ -212,10 +212,14 @@ fn score_blind_trial(
       "blind freeze does not match the trial, inputs or rules",
     )
   }
-  let (a, a_correct) = blind_slot(trial, first)
-  let (b, b_correct) = blind_slot(trial, second)
-  let (status, delta) = match (a_correct, b_correct) {
-    (Some(a), Some(b)) => ("complete", Json::number((b - a).to_double()))
+  let (a, a_evaluation) = blind_slot(trial, first)
+  let (b, b_evaluation) = blind_slot(trial, second)
+  let (status, delta) = match (a_evaluation, b_evaluation) {
+    (Some(a), Some(b)) =>
+      (
+        "complete",
+        Json::number((b.score.correct_keys - a.score.correct_keys).to_double()),
+      )
     _ => ("incomplete", Json::null())
   }
   let report = Json::object({

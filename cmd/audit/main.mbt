@@ -41,14 +41,22 @@ fn main raise {
   }
   if (args.length() == 5 && args[2] == "--freeze-blind-set") ||
     (args.length() == 6 && args[2] == "--score-blind-set") ||
-    (args.length() == 7 && args[2] == "--replay-blind-set") {
+    (
+      args.length() == 7 &&
+      (args[2] == "--replay-blind-set" || args[2] == "--diff-blind-set")
+    ) {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
       if args.length() == 5 {
         println(cohort.freeze)
       } else {
         let replay = if args.length() == 7 { Some(args[6]) } else { None }
-        let (report, complete) = score_blind_cohort(cohort, args[5], replay)
+        let (report, complete) = score_blind_cohort(
+          cohort,
+          args[5],
+          replay,
+          differences=args[2] == "--diff-blind-set",
+        )
         println(report)
         if !complete {
           report_incomplete_blind_trial()
@@ -184,7 +192,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json\n       audit --freeze-blind SPLITS.tsv PLAN.tsv\n       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json\n       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json\n       audit --freeze-blind-set SPLITS.tsv SET.tsv\n       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json\n       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json\n       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b\n       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv\n       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json\n       audit --freeze-blind SPLITS.tsv PLAN.tsv\n       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json\n       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json\n       audit --freeze-blind-set SPLITS.tsv SET.tsv\n       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json\n       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json\n       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json\n       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b\n       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv\n       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json",
     )
   }
   try {

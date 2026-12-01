@@ -70,6 +70,71 @@ pub fn Evaluation::as_json(self : Evaluation) -> Json {
 }
 
 ///|
+fn Evaluation::findings_by_key(
+  self : Evaluation,
+) -> Map[String, Array[Finding]] {
+  let indexed : Map[String, Array[Finding]] = Map([])
+  for finding in self.findings {
+    match indexed.get(finding.key) {
+      Some(items) => items.push(finding)
+      None => indexed[finding.key] = [finding]
+    }
+  }
+  indexed
+}
+
+///|
+fn key_has_reference(
+  indexed : Map[String, Array[Finding]],
+  key : String,
+) -> Bool {
+  indexed[key][0].expected is Some(_)
+}
+
+///|
+/// Compare two evaluations of the same reference. Report changes to reference
+/// keys separately from extra keys, with the original finding evidence.
+pub fn Evaluation::pair_key_changes_json(
+  a : Evaluation,
+  b : Evaluation,
+) -> Json {
+  let (fixed, regressed) = changes(a, b)
+  let a_findings = a.findings_by_key()
+  let b_findings = b.findings_by_key()
+  let describe = fn(key : String) {
+    Json::object({
+      "key": Json::string(key),
+      "a_findings": Json::array(
+        a_findings.get(key).unwrap_or([]).map(fn(f) { f.as_json() }),
+      ),
+      "b_findings": Json::array(
+        b_findings.get(key).unwrap_or([]).map(fn(f) { f.as_json() }),
+      ),
+    })
+  }
+  let a_extra = a.bad_keys.filter(fn(key) {
+    !key_has_reference(a_findings, key)
+  })
+  let b_extra = b.bad_keys.filter(fn(key) {
+    !key_has_reference(b_findings, key)
+  })
+  Json::object({
+    "fixed_keys": Json::array(
+      fixed.filter(fn(key) { key_has_reference(a_findings, key) }).map(describe),
+    ),
+    "regressed_keys": Json::array(
+      regressed
+      .filter(fn(key) { key_has_reference(b_findings, key) })
+      .map(describe),
+    ),
+    "extra_keys": Json::object({
+      "a": Json::array(a_extra.map(describe)),
+      "b": Json::array(b_extra.map(describe)),
+    }),
+  })
+}
+
+///|
 pub fn compare_batch_json(trials : Array[Trial]) -> Json raise AuditError {
   let (results, a_total, b_total) = evaluate_batch(trials)
   let entries = results.map(fn(result) {

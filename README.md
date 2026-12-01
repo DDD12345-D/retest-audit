@@ -288,6 +288,16 @@ moon run --frozen --target js cmd/audit -- --replay-blind-set "$f/splits.tsv" "$
 
 报告始终列出全部预定试验及各自的核准键数。阅读版本得分时同时看 `valid_trials` 和 `valid_reference_keys`。比较两版时看 `paired` 的试验数和键数。重放不匹配或入组表变化时退出 1，不输出评分。
 
+核对同分的两版时，用冻结文件、原始答卷和已保存的评分报告生成独立差异报告。
+
+```sh
+moon run --frozen --target js cmd/audit -- --diff-blind-set "$f/splits.tsv" "$f/set.tsv" set-freeze.json set-report.json
+```
+
+命令先按原输入重放并核对评分报告，再按试验列出 `fixed_keys`（A 错、B 对）和 `regressed_keys`（A 对、B 错），附两边有记录的诊断、核准读数和原文位置。同名键随各自试验报告。额外键由 `extra_keys.a` 和 `extra_keys.b` 单列。没有两份有效答卷的试验保留覆盖状态，`changes` 为 `null`。有未完成试验时仍输出已配对差异，退出状态为 2。报告核对失败时退出 1，无差异输出。原冻结、评分和凭据格式继续用于重放。
+
+`fixtures/blind-diff` 的模拟样例有两个完整配对，每项都修复一键又新错一键，配对净差为 0。第三项只有 A 有效。该目录的 `diff.expected.json` 记录预期差异。
+
 从冻结集合为指定的试验和版本导出转录输入。导出只包含指定版本的提示、原文、试验标识和共用答卷契约。A、B 使用同一契约，示例记录使用独立的占位内容。
 
 ```sh

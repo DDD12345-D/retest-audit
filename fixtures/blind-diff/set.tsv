@@ -1,0 +1,4 @@
+plan	answer_a	answer_b
+trial-008/plan.tsv	trial-008/a.json	trial-008/b.json
+trial-009/plan.tsv	trial-009/a.json	trial-009/b.json
+../blind-set/trial-006/plan.tsv	../blind-set/trial-006/response-a.json	unreceived.json
