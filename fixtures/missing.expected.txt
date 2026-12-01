@@ -1,0 +1,5 @@
+DUPLICATE_KEY 3/丁/1 count=2 | line=4 | 零件3，检验员丁，第1次：19 mm。
+MISSING_ROW 3/丁/2 expected=20 mm | line=5 | 零件3，检验员丁，第2次：20 mm。
+UNMEASURED_AS_ZERO 3/丙/2 expected=未测 got=0 mm | line=3 | 零件3，检验员丙，第2次：未测。
+SUMMARY reference=4 candidate=4 issues=3 unit_equivalent=0
+INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates

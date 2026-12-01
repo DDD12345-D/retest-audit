@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "DDD12345-D/retest-audit"
+
+// Values
+pub fn compare(String, Array[Row], Array[Row]) -> String raise AuditError
+
+pub fn interaction_ms(Array[Row]) -> Double?
+
+pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
+
+// Errors
+pub suberror AuditError {
+  InvalidInput(String)
+}
+
+// Types and methods
+pub struct Row {
+  part : String
+  operator : String
+  repeat : String
+  value : Double?
+  unit : String
+  mm : Double?
+  source_line : Int32
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,6 @@
+VALUE_MISMATCH 2/乙/1 expected=21 mm got=15 mm | line=8 | 零件2，检验员乙，第1次：21 mm。
+VALUE_MISMATCH 2/乙/2 expected=23 mm got=17 mm | line=9 | 零件2，检验员乙，第2次：23 mm。
+VALUE_MISMATCH 2/甲/1 expected=15 mm got=21 mm | line=6 | 零件2，检验员甲，第1次：15 mm。
+VALUE_MISMATCH 2/甲/2 expected=17 mm got=23 mm | line=7 | 零件2，检验员甲，第2次：17 mm。
+SUMMARY reference=8 candidate=8 issues=4 unit_equivalent=0
+INTERACTION_MS reference=8 candidate=32 unit=mm^2

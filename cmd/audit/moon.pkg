@@ -1,0 +1,8 @@
+import {
+  "DDD12345-D/retest-audit" @ledger,
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "js"

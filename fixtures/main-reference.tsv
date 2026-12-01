@@ -1,0 +1,9 @@
+part	operator	repeat	value	unit	source_line
+1	甲	1	9	mm	2
+1	甲	2	11	mm	3
+1	乙	1	11	mm	4
+1	乙	2	13	mm	5
+2	甲	1	15	mm	6
+2	甲	2	17	mm	7
+2	乙	1	21	mm	8
+2	乙	2	23	mm	9
