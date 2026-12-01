@@ -17,7 +17,10 @@ fn blind_response_receipt(
     )
   }
   let metadata = read_saved_file(metadata_path, "response metadata")
-  let lines = metadata.content
+  let text = metadata.content
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
     .split("\n")
     .map(fn(line) { line.trim(char_set="\r").to_owned() })
     .filter(fn(line) { line != "" })

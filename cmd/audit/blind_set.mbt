@@ -23,7 +23,12 @@ fn load_blind_cohort(
 ) -> BlindCohort raise AnswerError {
   let splits = read_blind_splits(splits_path)
   let plans = read_saved_file(set_path, "blind set")
-  let lines = plans.content.split("\n").collect()
+  let text = plans.content
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
+    .split("\n")
+    .collect()
   if lines[0].trim(char_set="\r").to_owned() != "plan\tanswer_a\tanswer_b" {
     raise InvalidAnswer(
       "blind set requires plan, answer_a and answer_b columns",

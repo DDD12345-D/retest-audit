@@ -60,7 +60,11 @@ fn parse_answer_manifest(
     "raw_answer", "normalized_answer", "source", "reference",
   ]
   let fields : Map[String, String] = Map([])
-  let lines = text.split("\n").collect()
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
+    .split("\n")
+    .collect()
   if lines.is_empty() ||
     lines[0].trim(char_set="\r").to_owned() != "field\tvalue" {
     raise InvalidAnswer(

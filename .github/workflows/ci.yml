@@ -291,3 +291,39 @@ jobs:
           test "$status" -eq 1
           test ! -s "$RUNNER_TEMP/diff.stdout"
           grep -Fx 'blind replay does not match the saved report and answer hashes' "$RUNNER_TEMP/diff.stderr"
+          bom="$RUNNER_TEMP/bom-fixtures"
+          cp -R fixtures "$bom"
+          for path in main-reference.tsv correct.tsv batch.tsv splits.tsv provenance/manual.tsv blind-set/set.tsv blind-set/splits.tsv blind-set/trial-006/plan.tsv blind-set/simulated-response-meta.tsv holdout/trial-003/candidate.tsv raw-json/swapped.json; do
+            (printf '\357\273\277'; cat "$bom/$path") > "$RUNNER_TEMP/bom-input"
+            mv "$RUNNER_TEMP/bom-input" "$bom/$path"
+          done
+          node "$cli" "$bom/main.txt" "$bom/main-reference.tsv" "$bom/correct.tsv" > "$RUNNER_TEMP/bom-score.txt"
+          diff -u fixtures/correct.expected.txt "$RUNNER_TEMP/bom-score.txt"
+          node "$cli" --batch "$bom/batch.tsv" > "$RUNNER_TEMP/bom-batch.txt"
+          diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/bom-batch.txt"
+          node "$cli" --check-splits "$bom/splits.tsv" > "$RUNNER_TEMP/bom-splits.txt"
+          diff -u "$RUNNER_TEMP/splits.txt" "$RUNNER_TEMP/bom-splits.txt"
+          node "$cli" --import-answer "$bom/provenance/manual.tsv" > "$RUNNER_TEMP/bom-receipt.json"
+          node "$cli" --replay-answer "$bom/provenance/manual.tsv" "$RUNNER_TEMP/bom-receipt.json" > "$RUNNER_TEMP/bom-replay.txt"
+          diff -u fixtures/swapped.expected.txt "$RUNNER_TEMP/bom-replay.txt"
+          bom_set="$bom/blind-set"
+          node "$cli" --freeze-blind-set "$bom_set/splits.tsv" "$bom_set/set.tsv" > "$RUNNER_TEMP/bom-freeze.json"
+          node "$cli" --export-blind-request "$bom_set/splits.tsv" "$bom_set/set.tsv" "$RUNNER_TEMP/bom-freeze.json" trial-006 a > "$RUNNER_TEMP/bom-request.json"
+          diff -u "$bom_set/request-a.expected.json" "$RUNNER_TEMP/bom-request.json"
+          node "$cli" --record-blind-response "$bom_set/splits.tsv" "$bom_set/set.tsv" "$RUNNER_TEMP/bom-freeze.json" trial-006 a "$RUNNER_TEMP/bom-request.json" "$bom_set/simulated-response-meta.tsv" > "$RUNNER_TEMP/bom-response-receipt.json"
+          grep -qF '"provider":"manual","model":"simulated-transcript"' "$RUNNER_TEMP/bom-response-receipt.json"
+          cp fixtures/splits.tsv "$bom/splits.tsv"
+          bom_holdout="$bom/holdout/trial-003"
+          status=0
+          node "$cli" --replay-holdout "$bom/splits.tsv" "$bom_holdout/answer.tsv" "$bom_holdout/seal.json" > "$RUNNER_TEMP/bom.stdout" 2> "$RUNNER_TEMP/bom.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/bom.stdout"
+          grep -Fx 'holdout seal does not match inputs, rules or score' "$RUNNER_TEMP/bom.stderr"
+          node "$cli" --seal-holdout "$bom/splits.tsv" "$bom_holdout/answer.tsv" > "$RUNNER_TEMP/bom-seal.json"
+          node "$cli" --replay-holdout "$bom/splits.tsv" "$bom_holdout/answer.tsv" "$RUNNER_TEMP/bom-seal.json" > "$RUNNER_TEMP/bom-holdout.txt"
+          diff -u "$RUNNER_TEMP/holdout.txt" "$RUNNER_TEMP/bom-holdout.txt"
+          status=0
+          node "$cli" --json-answer "$bom/main.txt" "$bom/main-reference.tsv" "$bom/raw-json/swapped.json" > "$RUNNER_TEMP/bom.stdout" 2> "$RUNNER_TEMP/bom.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/bom.stdout"
+          grep -Fx 'invalid answer JSON or repeated object member' "$RUNNER_TEMP/bom.stderr"

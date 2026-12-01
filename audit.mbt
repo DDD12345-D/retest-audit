@@ -105,7 +105,11 @@ pub fn parse_table(
   text : String,
   reference~ : Bool,
 ) -> Array[Row] raise AuditError {
-  let lines = text.split("\n").collect()
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
+    .split("\n")
+    .collect()
   let expected = "part\toperator\trepeat\tvalue\tunit" +
     (if reference { "\tsource_line" } else { "" })
   let header = if lines.is_empty() {

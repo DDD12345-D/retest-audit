@@ -77,7 +77,12 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
   if file[0] != "" {
     raise BadManifest("cannot read batch TSV (\{file[0]})")
   }
-  let lines = file[1].split("\n").collect()
+  let text = file[1]
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
+    .split("\n")
+    .collect()
   let base = "trial_id\tsource\treference\tcandidate_a\tcandidate_b"
   let header = lines[0].trim(char_set="\r").to_owned()
   let columns = if header == base {

@@ -17,7 +17,10 @@ fn load_blind_trial(
   splits : SavedFile,
 ) -> BlindTrial raise AnswerError {
   let plan = read_saved_file(plan_path, "blind plan")
-  let lines = plan.content
+  let text = plan.content
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
     .split("\n")
     .map(fn(line) { line.trim(char_set="\r").to_owned() })
     .filter(fn(line) { line != "" })

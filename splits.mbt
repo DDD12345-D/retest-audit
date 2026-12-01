@@ -9,7 +9,11 @@ priv struct SplitDeclaration {
 /// Check declared provenance only. Paths and IDs do not imply common
 /// provenance without a shared source_group_id.
 pub fn check_splits(text : String) -> String raise AuditError {
-  let lines = text.split("\n").collect()
+  let lines = text
+    .strip_prefix("\u{FEFF}")
+    .unwrap_or(text[:])
+    .split("\n")
+    .collect()
   let header = "trial_id\tsource_group_id\tsplit\tsource\treference\tcandidate"
   if lines.is_empty() || lines[0].trim(char_set="\r").to_owned() != header {
     raise InvalidInput(
