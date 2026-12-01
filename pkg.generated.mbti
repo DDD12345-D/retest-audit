@@ -18,6 +18,8 @@ pub fn compare_versions(String, Array[Row], Array[Row], Array[Row]) -> String ra
 
 pub fn evaluate(String, Array[Row], Array[Row]) -> Evaluation raise AuditError
 
+pub fn explain_interaction(String, Array[Row], Array[Row]) -> @json.Json raise AuditError
+
 pub fn interaction_ms(Array[Row]) -> Double?
 
 pub fn parse_json_answer(String) -> Array[Row] raise AuditError

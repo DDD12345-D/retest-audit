@@ -17,6 +17,7 @@ fn cli_help() -> String {
     #|Usage: audit [--] SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]
     #|       audit --help | -h
     #|       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json
+    #|       audit --explain-interaction SOURCE.txt REFERENCE.tsv CANDIDATE [--json-answer]
     #|       audit --batch MANIFEST.tsv [--json]
     #|       audit --check-batch MANIFEST.tsv
     #|       audit --check-splits SPLITS.tsv
@@ -51,7 +52,10 @@ fn main {
   if command != "--" {
     for i in 3..<args.length() {
       if args[i].has_prefix("-") &&
-        !(command == "--batch" && i == 4 && args[i] == "--json") {
+        !(command == "--batch" && i == 4 && args[i] == "--json") &&
+        !(command == "--explain-interaction" &&
+        i == 6 &&
+        args[i] == "--json-answer") {
         report_cli_usage()
         return
       }
@@ -189,17 +193,34 @@ fn main {
     println("BATCH INPUT OK trials=\{trials.length()}")
     return
   }
-  if args.length() == 6 && args[2] == "--json-answer" {
+  if (args.length() == 6 && command == "--json-answer") ||
+    (
+      command == "--explain-interaction" &&
+      (args.length() == 6 || (args.length() == 7 && args[6] == "--json-answer"))
+    ) {
     try {
       let source = read_saved_file(args[3], "source").content
       let reference = @ledger.parse_table(
         read_saved_file(args[4], "reference").content,
         reference=true,
       )
-      let answer = @ledger.parse_json_answer(
-        read_saved_file(args[5], "raw JSON answer").content,
-      )
-      println(@ledger.compare(source, reference, answer))
+      let answer = if command == "--json-answer" || args.length() == 7 {
+        @ledger.parse_json_answer(
+          read_saved_file(args[5], "raw JSON answer").content,
+        )
+      } else {
+        @ledger.parse_table(
+          read_saved_file(args[5], "candidate_a").content,
+          reference=false,
+        )
+      }
+      if command == "--explain-interaction" {
+        println(
+          @ledger.explain_interaction(source, reference, answer).stringify(),
+        )
+      } else {
+        println(@ledger.compare(source, reference, answer))
+      }
     } catch {
       InvalidAnswer(message) | @ledger.InvalidInput(message) =>
         report_cli_error(message)

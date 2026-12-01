@@ -221,6 +221,13 @@ fn Finding::line(self : Finding) -> String {
 }
 
 ///|
+fn Finding::blocks_interaction_comparison(self : Finding) -> Bool {
+  self.code == "DUPLICATE_KEY" ||
+  self.code == "MISSING_ROW" ||
+  self.code == "EXTRA_ROW"
+}
+
+///|
 fn evidence_line(
   lines : Array[StringView],
   row : Row,
@@ -314,7 +321,6 @@ pub fn evaluate(
   let mut correct_unmeasured = 0
   let mut correct_true_zero = 0
   let bad_keys : Array[String] = []
-  let mut keys_agree = true
   for key in keys {
     let expected = ref_by_key.get(key)
     let actual = candidates.get(key).unwrap_or([])
@@ -335,13 +341,11 @@ pub fn evaluate(
     if actual.length() > 1 {
       describe("DUPLICATE_KEY", None)
       issues += 1
-      keys_agree = false
     }
     match (expected, actual.length()) {
       (Some(_), 0) => {
         describe("MISSING_ROW", None)
         issues += 1
-        keys_agree = false
       }
       (None, _) => {
         describe(
@@ -354,7 +358,6 @@ pub fn evaluate(
         )
         issues += 1
         extra_keys += 1
-        keys_agree = false
       }
       (Some(row), 1) => {
         let other = actual[0]
@@ -389,7 +392,9 @@ pub fn evaluate(
   output.push(
     "SUMMARY reference=\{reference.length()} candidate=\{candidate.length()} issues=\{issues} unit_equivalent=\{equivalents}",
   )
-  let statistics = if keys_agree {
+  let statistics = if !findings.any(fn(finding) {
+      finding.blocks_interaction_comparison()
+    }) {
     (interaction_ms(reference), interaction_ms(candidate))
   } else {
     (None, None)
