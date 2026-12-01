@@ -46,3 +46,19 @@ test "preflight accumulates multiple manifest lines and independent input proble
   }
   assert_eq(message + "\n", read_utf8("fixtures/batch-invalid.expected.txt"))
 }
+
+///|
+test "mixed format batch scores raw JSON without losing duplicate records" {
+  let trials = load_batch("fixtures/batch-formats.tsv")
+  let second = trials[1]
+  let score = @ledger.evaluate(second.source, second.reference, second.first)
+  assert_eq(second.first.length(), 4)
+  assert_eq(score.score.correct_keys, 1)
+  assert_eq(score.score.reference_keys, 4)
+  assert_eq(score.findings.map(fn(finding) { finding.code }), [
+    "DUPLICATE_KEY", "MISSING_ROW", "UNMEASURED_AS_ZERO",
+  ])
+  let result = @ledger.compare_batch_json(trials).stringify()
+  assert_true(result.contains("\"delta_correct\":7"))
+  assert_true(result.contains("\"correct_keys\":12"))
+}

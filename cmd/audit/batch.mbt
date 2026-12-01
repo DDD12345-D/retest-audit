@@ -4,6 +4,13 @@ suberror ManifestError {
 }
 
 ///|
+priv enum BatchFormat {
+  ReferenceTsv
+  CandidateTsv
+  CandidateJson
+}
+
+///|
 extern "js" fn resolve_batch_path(manifest : String, file : String) -> String =
   #| (manifest, file) => require("node:path").resolve(require("node:path").dirname(manifest), file)
 
@@ -27,16 +34,41 @@ fn batch_input(
 fn batch_table(
   content : String?,
   label : String,
-  reference : Bool,
+  format : BatchFormat,
   errors : Array[String],
 ) -> Array[@ledger.Row]? {
   guard content is Some(text) else { return None }
-  Some(@ledger.parse_table(text, reference~)) catch {
+  Some(
+    match format {
+      ReferenceTsv => @ledger.parse_table(text, reference=true)
+      CandidateTsv => @ledger.parse_table(text, reference=false)
+      CandidateJson => @ledger.parse_json_answer(text)
+    },
+  ) catch {
     @ledger.InvalidInput(message) => {
       errors.push("\{label}: \{message}")
       None
     }
   }
+}
+
+///|
+fn batch_candidate(
+  manifest : String,
+  path : String,
+  format : String,
+  label : String,
+  errors : Array[String],
+) -> Array[@ledger.Row]? {
+  let kind = match format {
+    "tsv" => CandidateTsv
+    "json" => CandidateJson
+    _ => {
+      errors.push("\{label}_format: expected tsv or json")
+      return None
+    }
+  }
+  batch_table(batch_input(manifest, path, label, errors), label, kind, errors)
 }
 
 ///|
@@ -46,9 +78,13 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     raise BadManifest("cannot read batch TSV (\{file[0]})")
   }
   let lines = file[1].split("\n").collect()
-  if lines.is_empty() ||
-    lines[0].trim(char_set="\r").to_owned() !=
-    "trial_id\tsource\treference\tcandidate_a\tcandidate_b" {
+  let base = "trial_id\tsource\treference\tcandidate_a\tcandidate_b"
+  let header = lines[0].trim(char_set="\r").to_owned()
+  let columns = if header == base {
+    5
+  } else if header == base + "\tcandidate_a_format\tcandidate_b_format" {
+    7
+  } else {
     raise BadManifest("batch TSV line 1: unexpected header")
   }
   let trials : Array[@ledger.Trial] = []
@@ -61,8 +97,9 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     }
     let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
     let at = "batch TSV line \{i + 1}"
-    if fields.length() != 5 || fields.any(fn(f) { f.is_blank() }) {
-      errors.push("\{at}: expected five nonempty columns")
+    if fields.length() != columns || fields.any(fn(f) { f.is_blank() }) {
+      let count = if columns == 5 { "five" } else { "seven" }
+      errors.push("\{at}: expected \{count} nonempty columns")
       continue
     }
     let id = fields[0]
@@ -78,19 +115,29 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     let reference = batch_table(
       batch_input(manifest, fields[2], label + " reference", errors),
       label + " reference",
-      true,
+      ReferenceTsv,
       errors,
     )
-    let first = batch_table(
-      batch_input(manifest, fields[3], label + " candidate_a", errors),
+    let first = batch_candidate(
+      manifest,
+      fields[3],
+      if columns == 7 {
+        fields[5]
+      } else {
+        "tsv"
+      },
       label + " candidate_a",
-      false,
       errors,
     )
-    let second = batch_table(
-      batch_input(manifest, fields[4], label + " candidate_b", errors),
+    let second = batch_candidate(
+      manifest,
+      fields[4],
+      if columns == 7 {
+        fields[6]
+      } else {
+        "tsv"
+      },
       label + " candidate_b",
-      false,
       errors,
     )
     if (source, reference) is (Some(src), Some(ref_rows)) {

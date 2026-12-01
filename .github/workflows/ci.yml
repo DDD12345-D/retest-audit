@@ -156,3 +156,12 @@ jobs:
           test "$status" -eq 1
           test ! -s "$staged/replay.json"
           grep -Fx 'blind freeze does not match the trial, inputs or rules' "$staged/error.txt"
+          moon run --frozen --target js cmd/audit -- --batch fixtures/batch-formats.tsv > "$RUNNER_TEMP/mixed.txt"
+          grep -Fx 'SCORE A correct=5/12 issues=7 bad_keys=7 bad_reference_keys=7 extra_keys=0 correct_unmeasured=0 correct_true_zero=0' "$RUNNER_TEMP/mixed.txt"
+          grep -Fx 'SCORE B correct=12/12 issues=0 bad_keys=0 bad_reference_keys=0 extra_keys=0 correct_unmeasured=1 correct_true_zero=0' "$RUNNER_TEMP/mixed.txt"
+          status=0
+          moon run --frozen --target js cmd/audit -- --batch fixtures/batch-formats-invalid.tsv --json > "$RUNNER_TEMP/mixed.stdout" 2> "$RUNNER_TEMP/mixed.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/mixed.stdout"
+          grep -Fx 'batch TSV line 2 trial trial-001 candidate_a_format: expected tsv or json' "$RUNNER_TEMP/mixed.stderr"
+          grep -Fx 'batch TSV line 3 trial trial-002 candidate_a: answer JSON record 1: value must be a number or null' "$RUNNER_TEMP/mixed.stderr"

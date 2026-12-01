@@ -66,6 +66,13 @@ moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv
 路径相对于清单目录。同一个试验 ID 在一个批次只允许出现一次。同一试验的改写
 不得另立 ID 重复计分。
 
+两列候选默认为 TSV。清单可在末尾同时加 `candidate_a_format` 和
+`candidate_b_format`，逐格填写 `tsv` 或 `json`。标为 `json` 时直接读取
+版本 1 原始答卷，重复行照常参与核对。用
+`moon run --frozen --target js cmd/audit -- --batch fixtures/batch-formats.tsv --json`
+复跑两份原始 JSON 与两份 TSV 答卷的比较。遇到文件不可读、格式标记错误或
+无效 JSON 时，整批预检失败并列出所在清单行，无批量得分。
+
 批量报告保留逐试验得分、额外键计数和原文证据。总分分子是各试验的正确核准键
 之和，分母是各试验的核准键数之和。相同文本键出现在独立试验时，每个试验各计一次。
 同一试验内的额外键计入 `extra_keys` 和出错键，分母保持原核准键数。交互均方按
