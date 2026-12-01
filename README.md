@@ -7,15 +7,17 @@
 需要 MoonBit `1.0.0-rc1+3c0520448` 和 Node.js。库和 CLI 没有注册表依赖，测试不调用模型。JS CLI 使用 Node 读 UTF-8 文件。
 
 ```sh
+git clone https://github.com/DDD12345-D/retest-audit.git
+cd retest-audit
 moonc -v
-moon check --deny-warn --target js
-moon build --target js
-moon test --deny-warn --target js
-moon test --deny-warn --target wasm
-moon run --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/correct.tsv
-moon run --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
-moon run --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/converted.tsv
-moon run --target js cmd/audit -- fixtures/incomplete.txt fixtures/incomplete-reference.tsv fixtures/missing.tsv
+moon check --frozen --deny-warn --target js
+moon build --frozen --target js
+moon test --frozen --deny-warn --target js
+moon test --frozen --deny-warn --target wasm
+moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/correct.tsv
+moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
+moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/converted.tsv
+moon run --frozen --target js cmd/audit -- fixtures/incomplete.txt fixtures/incomplete-reference.tsv fixtures/missing.tsv
 ```
 
 | 答卷 | 预期 |
@@ -26,6 +28,52 @@ moon run --target js cmd/audit -- fixtures/incomplete.txt fixtures/incomplete-re
 | missing | 漏行、重复键、未测填零各一项，交互均方不可比 |
 
 每份 `*.expected.txt` 保存完整输出。CLI 成功读入且完成核对时以状态 0 退出，差异从报告读取。输入无效会报错。
+
+## 库的最小用法
+
+在本地候选归档的消费项目中，将解包目录和消费项目都列入 `moon.work`。下面假设两者是同级目录。
+
+```moonbit
+// moon.work
+members = ["retest-audit", "consumer"]
+```
+
+```moonbit
+// consumer/moon.mod
+name = "local/consumer"
+import {
+  "DDD12345-D/retest-audit@0.1.0",
+}
+```
+
+```moonbit
+// consumer/cmd/demo/moon.pkg
+import {
+  "DDD12345-D/retest-audit" @audit,
+}
+pkgtype(kind: "executable")
+```
+
+```moonbit
+// consumer/cmd/demo/main.mbt
+fn main raise {
+  let source = "P1 Q1 repeat 1: 12 mm"
+  let reference = @audit.parse_table(
+    "part\toperator\trepeat\tvalue\tunit\tsource_line\tsource_quote\nP1\tQ1\t1\t12\tmm\t1\t12 mm",
+    reference=true,
+  )
+  let raw_answer =
+    #| {"schema_version":1,"records":[{"part":"P1","operator":"Q1","repeat":"1","value":1.2,"unit":"cm"}]}
+  let candidate = @audit.parse_json_answer(raw_answer)
+  let evaluation = @audit.evaluate(source, reference, candidate)
+  println("correct=\{evaluation.score.correct_keys}/\{evaluation.score.reference_keys} unit_equivalent=\{evaluation.score.unit_equivalent}")
+  println(@audit.show_evidence(source, reference, "P1/Q1/1"))
+}
+```
+
+从 `consumer` 目录对 JS 和 Wasm 分别运行 `moon run --frozen --target js cmd/demo`
+和 `moon run --frozen --target wasm cmd/demo`，两边都应给出 `correct=1/1 unit_equivalent=1`
+和对应的第 1 行证据。此处演示的依赖来自本地归档。
 
 ## 比较两份答卷
 
@@ -188,7 +236,7 @@ moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv
 一处重复；另有两条读数互换轮次。四个正确键混用 cm、um，均识别为等价，
 总得分 4/8。若两条等值记录换位后每个键的读数完全相同，仅凭输入表无法区分。
 
-[CI 配置](.github/workflows/ci.yml)固定官方 MoonBit `1.0.0-rc1+3c0520448`
+仓库的 `.github/workflows/ci.yml` 固定官方 MoonBit `1.0.0-rc1+3c0520448`
 与 Node.js `24.21.0`。在仓库根目录运行上面的检查、构建和测试命令，并加
 `--frozen`。工作流同时比较双答卷 CLI 的完整输出。首轮 MoonExtract 对照使用
 固定上游引擎源码、临时去除未使用联网依赖的清单和人工回放，独立于本项目的 CI。
