@@ -1,0 +1,17 @@
+SCORE A correct=4/8 issues=4 bad_keys=4 bad_reference_keys=4 extra_keys=0 correct_unmeasured=0 correct_true_zero=0
+SCORE B correct=8/8 issues=0 bad_keys=0 bad_reference_keys=0 extra_keys=0 correct_unmeasured=0 correct_true_zero=0
+DELTA correct=4 denominator=8
+FIXED 2/乙/1
+FIXED 2/乙/2
+FIXED 2/甲/1
+FIXED 2/甲/2
+DETAIL A
+VALUE_MISMATCH 2/乙/1 expected=21 mm got=15 mm | line=8 | 零件2，检验员乙，第1次：21 mm。
+VALUE_MISMATCH 2/乙/2 expected=23 mm got=17 mm | line=9 | 零件2，检验员乙，第2次：23 mm。
+VALUE_MISMATCH 2/甲/1 expected=15 mm got=21 mm | line=6 | 零件2，检验员甲，第1次：15 mm。
+VALUE_MISMATCH 2/甲/2 expected=17 mm got=23 mm | line=7 | 零件2，检验员甲，第2次：17 mm。
+SUMMARY reference=8 candidate=8 issues=4 unit_equivalent=0
+INTERACTION_MS reference=8 candidate=32 unit=mm^2
+DETAIL B
+SUMMARY reference=8 candidate=8 issues=0 unit_equivalent=0
+INTERACTION_MS reference=8 candidate=8 unit=mm^2

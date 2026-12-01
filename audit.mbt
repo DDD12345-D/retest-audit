@@ -124,12 +124,37 @@ fn value_difference(expected : Row, actual : Row) -> String? {
   }
 }
 
+///| Counts for one candidate. The denominator is the number of reference
+
 ///|
-pub fn compare(
+/// keys, including explicit unmeasured records.
+pub struct Score {
+  reference_keys : Int32
+  correct_keys : Int32
+  issue_count : Int32
+  bad_reference_keys : Int32
+  extra_keys : Int32
+  correct_unmeasured : Int32
+  correct_true_zero : Int32
+  unit_equivalent : Int32
+}
+
+///|
+pub struct Evaluation {
+  score : Score
+  bad_keys : Array[String]
+  report : String
+}
+
+///|
+pub fn evaluate(
   source : String,
   reference : Array[Row],
   candidate : Array[Row],
-) -> String raise AuditError {
+) -> Evaluation raise AuditError {
+  if reference.is_empty() {
+    raise InvalidInput("empty reference")
+  }
   let lines = source.split("\n").collect()
   let ref_by_key : Map[String, Row] = Map([])
   let candidates : Map[String, Array[Row]] = Map([])
@@ -163,10 +188,16 @@ pub fn compare(
   let output : Array[String] = []
   let mut issues = 0
   let mut equivalents = 0
+  let mut bad_reference_keys = 0
+  let mut extra_keys = 0
+  let mut correct_unmeasured = 0
+  let mut correct_true_zero = 0
+  let bad_keys : Array[String] = []
   let mut keys_agree = true
   for key in keys {
     let expected = ref_by_key.get(key)
     let actual = candidates.get(key).unwrap_or([])
+    let before = issues
     let evidence = match expected {
       Some(row) =>
         "line=\{row.source_line} | \{lines[row.source_line - 1].trim_end().to_owned()}"
@@ -188,6 +219,7 @@ pub fn compare(
       (None, _) => {
         output.push("EXTRA_ROW \{key} | \{evidence}")
         issues += 1
+        extra_keys += 1
         keys_agree = false
       }
       (Some(row), 1) => {
@@ -199,28 +231,67 @@ pub fn compare(
             )
             issues += 1
           }
-          None =>
+          None => {
+            match (row.mm, other.mm) {
+              (None, None) => correct_unmeasured += 1
+              (Some(0.0), Some(0.0)) => correct_true_zero += 1
+              _ => ()
+            }
             if row.unit != other.unit && row.mm is Some(_) {
               output.push(
                 "UNIT_EQUIVALENT \{key} expected=\{show_reading(row)} got=\{show_reading(other)} | \{evidence}",
               )
               equivalents += 1
             }
+          }
         }
       }
       _ => ()
+    }
+    if issues != before {
+      bad_keys.push(key)
+      if expected is Some(_) {
+        bad_reference_keys += 1
+      }
     }
   }
   output.push(
     "SUMMARY reference=\{reference.length()} candidate=\{candidate.length()} issues=\{issues} unit_equivalent=\{equivalents}",
   )
-  match (keys_agree, interaction_ms(reference), interaction_ms(candidate)) {
-    (true, Some(a), Some(b)) =>
+  let statistics = if keys_agree {
+    (interaction_ms(reference), interaction_ms(candidate))
+  } else {
+    (None, None)
+  }
+  match statistics {
+    (Some(a), Some(b)) =>
       output.push("INTERACTION_MS reference=\{a} candidate=\{b} unit=mm^2")
     _ =>
       output.push(
         "INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates",
       )
   }
-  output.join("\n")
+  {
+    score: {
+      reference_keys: reference.length(),
+      correct_keys: reference.length() - bad_reference_keys,
+      issue_count: issues,
+      bad_reference_keys,
+      extra_keys,
+      correct_unmeasured,
+      correct_true_zero,
+      unit_equivalent: equivalents,
+    },
+    bad_keys,
+    report: output.join("\n"),
+  }
+}
+
+///|
+pub fn compare(
+  source : String,
+  reference : Array[Row],
+  candidate : Array[Row],
+) -> String raise AuditError {
+  evaluate(source, reference, candidate).report
 }

@@ -5,11 +5,18 @@ extern "js" fn read_utf8(path : String) -> String =
 ///|
 fn main raise {
   let args = @env.args()
-  if args.length() != 5 {
-    abort("usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv")
+  if args.length() != 5 && args.length() != 6 {
+    abort(
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]",
+    )
   }
   let source = read_utf8(args[2])
   let reference = @ledger.parse_table(read_utf8(args[3]), reference=true)
   let candidate = @ledger.parse_table(read_utf8(args[4]), reference=false)
-  println(@ledger.compare(source, reference, candidate))
+  if args.length() == 6 {
+    let second = @ledger.parse_table(read_utf8(args[5]), reference=false)
+    println(@ledger.compare_versions(source, reference, candidate, second))
+  } else {
+    println(@ledger.compare(source, reference, candidate))
+  }
 }

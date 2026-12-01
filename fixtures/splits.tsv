@@ -1,0 +1,6 @@
+trial_id	split	source	reference	candidate
+trial-001	development	main.txt	main-reference.tsv	correct.tsv
+trial-001	development	main.txt	main-reference.tsv	swapped.tsv
+trial-001	development	main.txt	main-reference.tsv	converted.tsv
+trial-002	development	incomplete.txt	incomplete-reference.tsv	missing.tsv
+trial-003	holdout	holdout/trial-003/source.txt	holdout/trial-003/reference.tsv	holdout/trial-003/candidate.tsv

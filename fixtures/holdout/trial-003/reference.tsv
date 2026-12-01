@@ -1,0 +1,13 @@
+part	operator	repeat	value	unit	source_line
+4	戊	1	0	mm	2
+4	戊	2	2	mm	3
+4	己	1	2	mm	4
+4	己	2	4	mm	5
+5	戊	1	4	mm	6
+5	戊	2	6	mm	7
+5	己	1	8	mm	8
+5	己	2	10	mm	9
+6	戊	1	10	mm	10
+6	戊	2	12	mm	11
+6	己	1	16	mm	12
+6	己	2	18	mm	13

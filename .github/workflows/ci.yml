@@ -1,0 +1,39 @@
+name: Offline audit checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MOONBIT_VERSION: '1.0.0-rc1+3c0520448'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - name: Install pinned MoonBit
+        shell: bash
+        run: |
+          export MOON_HOME="$RUNNER_TEMP/moonbit"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "$MOONBIT_VERSION"
+          echo "MOON_HOME=$MOON_HOME" >> "$GITHUB_ENV"
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Verify compiler and run offline regression
+        shell: bash
+        run: |
+          version="$(moonc -v)"
+          printf '%s\n' "$version"
+          [[ "${version%% *}" == "v$MOONBIT_VERSION" ]]
+          node -v
+          for target in js wasm; do
+            moon check --frozen --deny-warn --target "$target"
+            moon build --frozen --target "$target"
+            moon test --frozen --deny-warn --target "$target"
+          done
+          moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv fixtures/correct.tsv > "$RUNNER_TEMP/pair.txt"
+          diff -u fixtures/pair.expected.txt "$RUNNER_TEMP/pair.txt"

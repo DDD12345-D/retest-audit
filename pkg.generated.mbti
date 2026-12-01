@@ -4,6 +4,10 @@ package "DDD12345-D/retest-audit"
 // Values
 pub fn compare(String, Array[Row], Array[Row]) -> String raise AuditError
 
+pub fn compare_versions(String, Array[Row], Array[Row], Array[Row]) -> String raise AuditError
+
+pub fn evaluate(String, Array[Row], Array[Row]) -> Evaluation raise AuditError
+
 pub fn interaction_ms(Array[Row]) -> Double?
 
 pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
@@ -14,6 +18,12 @@ pub suberror AuditError {
 }
 
 // Types and methods
+pub struct Evaluation {
+  score : Score
+  bad_keys : Array[String]
+  report : String
+}
+
 pub struct Row {
   part : String
   operator : String
@@ -22,6 +32,17 @@ pub struct Row {
   unit : String
   mm : Double?
   source_line : Int32
+}
+
+pub struct Score {
+  reference_keys : Int32
+  correct_keys : Int32
+  issue_count : Int32
+  bad_reference_keys : Int32
+  extra_keys : Int32
+  correct_unmeasured : Int32
+  correct_true_zero : Int32
+  unit_equivalent : Int32
 }
 
 // Type aliases
