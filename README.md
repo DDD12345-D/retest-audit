@@ -275,6 +275,8 @@ moon run --frozen --target js cmd/audit -- --replay-blind "$f/splits.tsv" "$f/pl
 
 用同一份试验划分清单和一张 `plan answer_a answer_b` TSV 入组表。每一行的路径都相对于入组表，可预留尚未生成的答卷路径。试验 ID、声明的来源分组和答卷文件位置在表内分别唯一。整批使用同一模式、同一对提示词版本。下列为人工模拟复跑命令。
 
+Windows 上，预留路径仅大小写不同也会被拒，包含开启目录大小写区分的情况。程序在加载入组表时解析已有的目录链接，并核对已存在文件的身份，同一文件的链接也不能占两个槽。两个独立文件即使字节完全一致，仍各自计分。
+
 ```sh
 f=fixtures/blind-set
 moon run --frozen --target js cmd/audit -- --freeze-blind-set "$f/splits.tsv" "$f/set.tsv" > set-freeze.json

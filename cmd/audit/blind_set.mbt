@@ -73,10 +73,12 @@ fn load_blind_cohort(
     let first = resolve_batch_path(set_path, first)
     let second = resolve_batch_path(set_path, second)
     for path in [first, second] {
-      if answer_paths.get(path) is Some(_) {
-        raise InvalidAnswer("\{at}: answer paths must be unique across slots")
+      for key in blind_answer_keys(path) {
+        if answer_paths.get(key) is Some(_) {
+          raise InvalidAnswer("\{at}: answer paths must be unique across slots")
+        }
+        answer_paths[key] = true
       }
-      answer_paths[path] = true
     }
     entries.push({ trial, first, second, })
   }
