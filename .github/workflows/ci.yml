@@ -48,3 +48,17 @@ jobs:
             exit 1
           fi
           grep -Fx 'source group source-shared crosses development/holdout at lines 2 and 3' "$RUNNER_TEMP/split-error.txt"
+          for kind in manual model-sim; do
+            manifest="fixtures/provenance/$kind.tsv"
+            receipt="$RUNNER_TEMP/$kind.receipt.json"
+            moon run --frozen --target js cmd/audit -- --import-answer "$manifest" > "$receipt"
+            diff -u "fixtures/provenance/$kind.receipt.json" "$receipt"
+            moon run --frozen --target js cmd/audit -- --replay-answer "$manifest" "$receipt" > "$RUNNER_TEMP/$kind.replay.txt"
+          done
+          diff -u fixtures/swapped.expected.txt "$RUNNER_TEMP/manual.replay.txt"
+          diff -u fixtures/correct.expected.txt "$RUNNER_TEMP/model-sim.replay.txt"
+          if moon run --frozen --target js cmd/audit -- --import-answer fixtures/provenance/missing-raw.tsv > "$RUNNER_TEMP/answer-error.txt" 2>&1; then
+            echo 'Expected missing original answer to fail'
+            exit 1
+          fi
+          grep -Fx 'cannot read raw_answer as UTF-8 (ENOENT)' "$RUNNER_TEMP/answer-error.txt"

@@ -1,0 +1,11 @@
+field	value
+trial_id	trial-001
+answer_id	missing-v1
+origin	manual
+model_id	not_applicable
+model_version	not_applicable
+prompt_version	not_applicable
+raw_answer	missing-answer.txt
+normalized_answer	../swapped.tsv
+source	../main.txt
+reference	../main-reference.tsv

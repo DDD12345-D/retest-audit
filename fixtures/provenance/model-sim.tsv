@@ -1,0 +1,11 @@
+field	value
+trial_id	trial-001
+answer_id	simulated-v2
+origin	model
+model_id	synthetic-fixture
+model_version	sim-v2
+prompt_version	prompt-v2
+raw_answer	model-sim-raw.json
+normalized_answer	../correct.tsv
+source	../main.txt
+reference	../main-reference.tsv

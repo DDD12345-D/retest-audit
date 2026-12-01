@@ -9,6 +9,18 @@ extern "js" fn report_cli_error(message : String) -> Unit =
 ///|
 fn main raise {
   let args = @env.args()
+  if args.length() == 4 && args[2] == "--import-answer" {
+    println(import_answer(args[3])) catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
+  if args.length() == 5 && args[2] == "--replay-answer" {
+    println(replay_answer(args[3], args[4])) catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
   if args.length() == 4 && args[2] == "--check-splits" {
     println(@ledger.check_splits(read_utf8(args[3]))) catch {
       @ledger.InvalidInput(message) => report_cli_error(message)
@@ -25,7 +37,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-splits SPLITS.tsv",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-splits SPLITS.tsv\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json",
     )
   }
   let source = read_utf8(args[2])

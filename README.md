@@ -82,6 +82,38 @@ B 分别为 8/8 和 4/4，总体 **12/12**。逐试验百分比的算术平均�
 未测读数的 `value` 为 `null`，没有唯一候选读数时 `actual` 为 `null`。
 交互均方不可比时 `interaction_ms` 为 `null`。
 
+## 保存来源与离线重放
+
+导入前保存原始 UTF-8 答卷和整理后的候选 TSV，另准备原文和人工核准表。
+按[手工答卷清单](fixtures/provenance/manual.tsv)填写两列 TSV，表头为
+`field` 和 `value`。每行声明一个字段。
+
+| 字段 | 填写方式 |
+|---|---|
+| `trial_id`、`answer_id` | 使用已登记的试验 ID 和该答卷的 ID |
+| `origin` | 手工答卷写 `manual`，模型答卷写 `model` |
+| `model_id`、`model_version`、`prompt_version` | 模型答卷填已知标识或显式写 `unknown`。手工答卷三项均写 `not_applicable` |
+| `raw_answer`、`normalized_answer`、`source`、`reference` | 依次填原始答卷、候选 TSV、原文、核准 TSV。路径相对于该清单 |
+
+在项目根目录运行以下命令，将导入凭据保存在所选目录，再用它校验重放。
+
+```sh
+moon run --frozen --target js cmd/audit -- --import-answer fixtures/provenance/manual.tsv > manual-receipt.json
+moon run --frozen --target js cmd/audit -- --replay-answer fixtures/provenance/manual.tsv manual-receipt.json
+```
+
+手工答卷重放得到 4 条错配，交互均方 8 → 32。将命令中的 `manual.tsv` 换成
+[`model-sim.tsv`](fixtures/provenance/model-sim.tsv)，重新导入并重放可得
+0 条差异、8 → 8。后一份原始文件由人模拟模型响应，只用于验证模型来源字段，
+没有真实模型调用。
+
+凭据 v1 固定试验和答卷声明、清单字节及四份文件的 SHA-256。请保留导入输出，
+重放会重新校验这些字节，再对候选 TSV 评分。改动原始答卷或改变文件换行都会使旧
+凭据失配。必填字段、原始答卷或任一输入缺失时命令失败。例如尝试导入
+`fixtures/provenance/missing-raw.tsv`，会指出 `raw_answer` 无法读取并以状态 1 退出。
+工具记录使用者声明并检查重放时的文件一致性，来源身份及原始答卷与整理表的语义
+对应关系仍由使用者核准。
+
 ## 试验划分与 CI
 
 [试验清单](fixtures/splits.tsv)按 `source_group_id` 明确记录同一原始试验的变体。

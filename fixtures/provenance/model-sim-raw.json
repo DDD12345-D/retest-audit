@@ -1,0 +1,10 @@
+{
+  "fixture_kind": "simulated_model_response_written_by_hand",
+  "unit": "mm",
+  "rows": [
+    {"part": "1", "operator": "甲", "readings": [9, 11]},
+    {"part": "1", "operator": "乙", "readings": [11, 13]},
+    {"part": "2", "operator": "甲", "readings": [15, 17]},
+    {"part": "2", "operator": "乙", "readings": [21, 23]}
+  ]
+}
