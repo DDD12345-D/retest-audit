@@ -67,6 +67,34 @@ jobs:
           diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/batch.txt"
           moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv --json > "$RUNNER_TEMP/batch.json"
           diff -u fixtures/batch.expected.json "$RUNNER_TEMP/batch.json"
+          crlf_fixtures="$RUNNER_TEMP/crlf-fixtures"
+          cp -R fixtures "$crlf_fixtures"
+          sed 's/$/\r/' fixtures/batch.tsv > "$crlf_fixtures/crlf.tsv"
+          sed 's/$/\r/' fixtures/batch-formats.tsv > "$crlf_fixtures/crlf-formats.tsv"
+          node "$cli" --check-batch "$crlf_fixtures/crlf.tsv" | grep -Fx 'BATCH INPUT OK trials=2'
+          node "$cli" --batch "$crlf_fixtures/crlf.tsv" > "$RUNNER_TEMP/crlf-batch.txt"
+          diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/crlf-batch.txt"
+          node "$cli" --batch "$crlf_fixtures/crlf.tsv" --json > "$RUNNER_TEMP/crlf-batch.json"
+          diff -u fixtures/batch.expected.json "$RUNNER_TEMP/crlf-batch.json"
+          node "$cli" --batch "$crlf_fixtures/crlf-formats.tsv" --json > "$RUNNER_TEMP/crlf-formats.json"
+          node "$cli" --batch fixtures/batch-formats.tsv --json > "$RUNNER_TEMP/lf-formats.json"
+          diff -u "$RUNNER_TEMP/lf-formats.json" "$RUNNER_TEMP/crlf-formats.json"
+          expect_invalid_batch_id() {
+            local operation=$1
+            shift
+            local status=0
+            node "$cli" "$operation" "$crlf_fixtures/invalid-id.tsv" "$@" > "$RUNNER_TEMP/batch-id.stdout" 2> "$RUNNER_TEMP/batch-id.stderr" || status=$?
+            test "$status" -eq 1
+            test ! -s "$RUNNER_TEMP/batch-id.stdout"
+            diff -u "$RUNNER_TEMP/batch-id.expected" "$RUNNER_TEMP/batch-id.stderr"
+          }
+          printf '%s\n' 'batch TSV line 2 trial_id: invalid batch trial ID' > "$RUNNER_TEMP/batch-id.expected"
+          for bad_id in $'trial\rentry' $'\rtrial' ''; do
+            (head -n 1 fixtures/batch.tsv; printf '%s\tmain.txt\tmain-reference.tsv\tcorrect.tsv\tswapped.tsv\n' "$bad_id") > "$crlf_fixtures/invalid-id.tsv"
+            expect_invalid_batch_id --check-batch
+            expect_invalid_batch_id --batch
+            expect_invalid_batch_id --batch --json
+          done
           moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv > "$RUNNER_TEMP/splits.txt"
           grep -Fx 'SPLITS OK rows=8 trials=4 source_groups=4' "$RUNNER_TEMP/splits.txt"
           if moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits-cross-group.tsv > "$RUNNER_TEMP/split-error.txt" 2>&1; then

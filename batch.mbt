@@ -8,6 +8,17 @@ pub(all) struct Trial {
 }
 
 ///|
+/// Check the trial identifier used in batches and their manifests.
+pub fn validate_batch_trial_id(id : String) -> Unit raise AuditError {
+  if id.is_blank() ||
+    id.contains("\n") ||
+    id.contains("\r") ||
+    id.contains("\t") {
+    raise InvalidInput("invalid batch trial ID")
+  }
+}
+
+///|
 fn total_score(a : Score, b : Score) -> Score {
   {
     reference_keys: a.reference_keys + b.reference_keys,
@@ -45,12 +56,7 @@ fn evaluate_batch(
   let mut a_total = zero
   let mut b_total = zero
   for trial in trials {
-    if trial.id.is_blank() ||
-      trial.id.contains("\n") ||
-      trial.id.contains("\r") ||
-      trial.id.contains("\t") {
-      raise InvalidInput("invalid batch trial ID")
-    }
+    validate_batch_trial_id(trial.id)
     if ids.get(trial.id) is Some(_) {
       raise InvalidInput("duplicate batch trial ID: \{trial.id}")
     }

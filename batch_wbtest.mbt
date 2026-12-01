@@ -18,3 +18,17 @@ test "batch rejects empty and duplicated trial IDs" {
   let report = compare_batch([trial, { ..trial, id: "test-002", }])
   assert_true(report.contains("SCORE A correct=2/2"))
 }
+
+///|
+test "batch ids reject control delimiters and blank IDs" {
+  validate_batch_trial_id("trial entry")
+  for id in ["", " ", "trial\rentry", "\rtrial", "trial\nentry", "trial\tentry"] {
+    let diagnostic = try {
+      validate_batch_trial_id(id)
+      abort("invalid batch id accepted")
+    } catch {
+      InvalidInput(message) => message
+    }
+    assert_eq(diagnostic, "invalid batch trial ID")
+  }
+}

@@ -26,6 +26,8 @@ pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
 
 pub fn show_evidence(String, Array[Row], String) -> String raise AuditError
 
+pub fn validate_batch_trial_id(String) -> Unit raise AuditError
+
 pub fn validate_reference(String, Array[Row]) -> Unit raise AuditError
 
 // Errors

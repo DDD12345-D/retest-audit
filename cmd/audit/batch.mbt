@@ -84,7 +84,7 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     .split("\n")
     .collect()
   let base = "trial_id\tsource\treference\tcandidate_a\tcandidate_b"
-  let header = lines[0].trim(char_set="\r").to_owned()
+  let header = lines[0].strip_suffix("\r").unwrap_or(lines[0]).to_owned()
   let columns = if header == base {
     5
   } else if header == base + "\tcandidate_a_format\tcandidate_b_format" {
@@ -96,18 +96,24 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
   let errors : Array[String] = []
   let ids : Map[String, Int32] = Map([])
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i].strip_suffix("\r").unwrap_or(lines[i]).to_owned()
     if line == "" {
       continue
     }
     let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
     let at = "batch TSV line \{i + 1}"
-    if fields.length() != columns || fields.any(fn(f) { f.is_blank() }) {
+    if fields.length() != columns || fields[1:].any(fn(f) { f.is_blank() }) {
       let count = if columns == 5 { "five" } else { "seven" }
       errors.push("\{at}: expected \{count} nonempty columns")
       continue
     }
     let id = fields[0]
+    @ledger.validate_batch_trial_id(id) catch {
+      @ledger.InvalidInput(message) => {
+        errors.push("\{at} trial_id: \{message}")
+        continue
+      }
+    }
     if ids.get(id) is Some(first_line) {
       errors.push(
         "\{at} trial \{id}: repeated ID (first at line \{first_line})",

@@ -41,7 +41,7 @@ fn cli_help() -> String {
 }
 
 ///|
-fn main raise {
+fn main {
   let args = @env.args()
   let command = args.get(2).unwrap_or("")
   if (command == "--help" || command == "-h") && args.length() == 3 {
@@ -227,24 +227,20 @@ fn main raise {
     }
     return
   }
-  if args.length() == 5 && args[2] == "--batch" && args[4] == "--json" {
-    let trials = load_batch(args[3]) catch {
-      BadManifest(message) => {
-        report_cli_error(message)
-        return
+  if command == "--batch" &&
+    (args.length() == 4 || (args.length() == 5 && args[4] == "--json")) {
+    try {
+      let trials = load_batch(args[3])
+      if args.length() == 5 {
+        println(@ledger.compare_batch_json(trials).stringify())
+      } else {
+        println(@ledger.compare_batch(trials))
       }
-    }
-    println(@ledger.compare_batch_json(trials).stringify())
-    return
-  }
-  if args.length() == 4 && args[2] == "--batch" {
-    let trials = load_batch(args[3]) catch {
-      BadManifest(message) => {
+    } catch {
+      BadManifest(message) | @ledger.InvalidInput(message) =>
         report_cli_error(message)
-        return
-      }
+      _ => report_cli_error("cannot score batch")
     }
-    println(@ledger.compare_batch(trials))
     return
   }
   let start = if command == "--" { 3 } else { 2 }
