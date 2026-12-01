@@ -13,6 +13,10 @@ priv struct BlindCohort {
 }
 
 ///|
+extern "js" fn sha256_request_line(text : String) -> String =
+  #| (text) => require("node:crypto").createHash("sha256").update(text + "\n", "utf8").digest("hex")
+
+///|
 fn load_blind_cohort(
   splits_path : String,
   set_path : String,
@@ -82,6 +86,7 @@ fn load_blind_cohort(
   let freeze = Json::object({
     "schema_version": Json::number(1.0),
     "aggregation_rule": Json::string("coverage-and-complete-pairs-v1"),
+    "answer_contract": blind_answer_contract(),
     "set_sha256": Json::string(plans.sha256),
     "trials": Json::array(entries.map(fn(entry) { entry.trial.freeze })),
   }).stringify()
@@ -118,17 +123,42 @@ fn BlindCoverage::as_json(self : BlindCoverage) -> Json {
 }
 
 ///|
-fn score_blind_cohort(
+fn verify_blind_cohort_freeze(
   cohort : BlindCohort,
   freeze_path : String,
-  replay : String?,
-) -> (String, Bool) raise AnswerError {
+) -> SavedFile raise AnswerError {
   let freeze = read_saved_file(freeze_path, "blind set freeze")
   if freeze.content.trim_end().to_owned() != cohort.freeze {
     raise InvalidAnswer(
       "blind set freeze does not match the planned trials, inputs or rules",
     )
   }
+  freeze
+}
+
+///|
+fn export_blind_request(
+  cohort : BlindCohort,
+  freeze_path : String,
+  trial_id : String,
+  variant : String,
+) -> String raise AnswerError {
+  ignore(verify_blind_cohort_freeze(cohort, freeze_path))
+  for entry in cohort.entries {
+    if entry.trial.id == trial_id {
+      return entry.trial.request(variant)
+    }
+  }
+  raise InvalidAnswer("blind request trial is not in the frozen set")
+}
+
+///|
+fn score_blind_cohort(
+  cohort : BlindCohort,
+  freeze_path : String,
+  replay : String?,
+) -> (String, Bool) raise AnswerError {
+  let freeze = verify_blind_cohort_freeze(cohort, freeze_path)
   let first : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
   let second : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
   let mut planned_keys = 0
@@ -140,6 +170,8 @@ fn score_blind_cohort(
   for entry in cohort.entries {
     let (a, a_correct) = blind_slot(entry.trial, entry.first)
     let (b, b_correct) = blind_slot(entry.trial, entry.second)
+    let request_a = entry.trial.request("a")
+    let request_b = entry.trial.request("b")
     let keys = entry.trial.reference.length()
     planned_keys += keys
     first.add(keys, a_correct)
@@ -160,6 +192,10 @@ fn score_blind_cohort(
         "source_group_id": Json::string(entry.trial.group),
         "status": Json::string(status),
         "reference_keys": Json::number(keys.to_double()),
+        "request_sha256": Json::object({
+          "a": Json::string(sha256_request_line(request_a)),
+          "b": Json::string(sha256_request_line(request_b)),
+        }),
         "a": a,
         "b": b,
         "delta_correct": delta,

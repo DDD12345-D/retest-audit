@@ -238,6 +238,14 @@ moon run --frozen --target js cmd/audit -- --replay-blind-set "$f/splits.tsv" "$
 
 报告始终列出全部预定试验及各自的核准键数。阅读版本得分时同时看 `valid_trials` 和 `valid_reference_keys`。比较两版时看 `paired` 的试验数和键数。重放不匹配或入组表变化时退出 1，不输出评分。
 
+从冻结集合为指定的试验和版本导出转录输入。导出只包含指定版本的提示、原文、试验标识和共用答卷契约。A、B 使用同一契约，示例记录使用独立的占位内容。
+
+```sh
+moon run --frozen --target js cmd/audit -- --export-blind-request "$f/splits.tsv" "$f/set.tsv" set-freeze.json trial-006 a > trial-006-a.request.json
+```
+
+将导出的 JSON 作为转录侧输入并保留原始文件。每项报告的 `request_sha256` 按 CLI 输出的 UTF-8 字节计算，包含末尾的 LF。改编码、格式化 JSON 或将请求拆装到某个提供商的协议后，实际发送字节另行留存。这里记录的是离线导出文件的摘要，提供商收到的请求和实际使用的模型由操作者核对。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。

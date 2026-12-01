@@ -184,6 +184,13 @@ jobs:
           moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/report.json" || status=$?
           test "$status" -eq 2
           diff -u "$cohort/score.expected.json" "$cohort/report.json"
+          for variant in a b; do
+            moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-006 "$variant" > "$cohort/request-$variant.json"
+            diff -u "$cohort/request-$variant.expected.json" "$cohort/request-$variant.json"
+          done
+          a_hash=$(sha256sum "$cohort/request-a.json" | cut -d' ' -f1)
+          b_hash=$(sha256sum "$cohort/request-b.json" | cut -d' ' -f1)
+          grep -qF "\"request_sha256\":{\"a\":\"$a_hash\",\"b\":\"$b_hash\"}" "$cohort/report.json"
           status=0
           moon run --frozen --target js cmd/audit -- --replay-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/replay.json" || status=$?
           test "$status" -eq 2
@@ -199,9 +206,26 @@ jobs:
           test "$status" -eq 1
           test ! -s "$cohort/replay.json"
           grep -Fx 'blind replay does not match the saved report and answer hashes' "$cohort/error.txt"
+          printf '%s\n' ONLY_PROMPT_A >> "$set_dir/blind/prompt-a.txt"
+          printf '%s\n' ONLY_PROMPT_B >> "$set_dir/blind/prompt-b.txt"
+          sed -i 's/^S3/ONLY_REFERENCE/' "$cohort/trial-006/reference.tsv"
+          status=0
+          moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-006 b > "$cohort/export.stdout" 2> "$cohort/error.txt" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/export.stdout"
+          moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/marked-freeze.json"
+          moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/marked-freeze.json" trial-006 a > "$cohort/marked-a.json"
+          moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/marked-freeze.json" trial-006 b > "$cohort/marked-b.json"
+          grep -qF ONLY_PROMPT_A "$cohort/marked-a.json"
+          grep -qF ONLY_PROMPT_B "$cohort/marked-b.json"
+          if grep -qE 'ONLY_REFERENCE|ONLY_PROMPT_B' "$cohort/marked-a.json" ||
+             grep -qE 'ONLY_REFERENCE|ONLY_PROMPT_A' "$cohort/marked-b.json"; then
+            echo 'Blind request contains the reference or another prompt'
+            exit 1
+          fi
           sed -i '$d' "$cohort/set.tsv"
           status=0
-          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/replay.json" 2> "$cohort/error.txt" || status=$?
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/marked-freeze.json" > "$cohort/replay.json" 2> "$cohort/error.txt" || status=$?
           test "$status" -eq 1
           test ! -s "$cohort/replay.json"
           grep -Fx 'blind set freeze does not match the planned trials, inputs or rules' "$cohort/error.txt"

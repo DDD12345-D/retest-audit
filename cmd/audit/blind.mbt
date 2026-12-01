@@ -5,6 +5,7 @@ priv struct BlindTrial {
   mode : String
   source : String
   reference : Array[@ledger.Row]
+  prompts : (SavedFile, SavedFile)
   prompt_hashes : (String, String)
   freeze : Json
 }
@@ -97,9 +98,52 @@ fn load_blind_trial(
     mode,
     source: source.content,
     reference: rows,
+    prompts,
     prompt_hashes: (prompts.0.sha256, prompts.1.sha256),
     freeze,
   }
+}
+
+///|
+fn blind_answer_contract() -> Json {
+  Json::object({
+    "id": Json::string("retest-audit-raw-answer-v1"),
+    "instructions": Json::string(
+      "只返回一个 JSON 对象，字段恰为 schema_version 和 records。schema_version 为数字 1。records 为数组，每项恰含 part、operator、repeat、value、unit。前三个字段均为非空字符串，不含 /、| 或换行、制表符。value 为有限数值，明确未测时写 null，实测零写数字 0。unit 为 mm、cm 或 um。保留原文每条记录，包括重复项。不要补填原文没有的记录。",
+    ),
+    "example": Json::object({
+      "schema_version": Json::number(1.0),
+      "records": Json::array([
+        Json::object({
+          "part": Json::string("EXAMPLE-PART"),
+          "operator": Json::string("EXAMPLE-OPERATOR"),
+          "repeat": Json::string("1"),
+          "value": Json::number(3.5),
+          "unit": Json::string("mm"),
+        }),
+      ]),
+    }),
+  })
+}
+
+///|
+fn BlindTrial::request(
+  self : BlindTrial,
+  variant : String,
+) -> String raise AnswerError {
+  let prompt = match variant {
+    "a" => self.prompts.0.content
+    "b" => self.prompts.1.content
+    _ => raise InvalidAnswer("blind request variant must be a or b")
+  }
+  Json::object({
+    "schema_version": Json::number(1.0),
+    "trial_id": Json::string(self.id),
+    "variant": Json::string(variant),
+    "source": Json::string(self.source),
+    "prompt": Json::string(prompt),
+    "answer_contract": blind_answer_contract(),
+  }).stringify()
 }
 
 ///|
