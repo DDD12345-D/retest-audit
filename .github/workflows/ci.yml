@@ -62,3 +62,13 @@ jobs:
             exit 1
           fi
           grep -Fx 'cannot read raw_answer as UTF-8 (ENOENT)' "$RUNNER_TEMP/answer-error.txt"
+          for kind in swapped missing converted; do
+            source=main
+            if [[ "$kind" == missing ]]; then source=incomplete; fi
+            moon run --frozen --target js cmd/audit -- --json-answer "fixtures/$source.txt" "fixtures/$source-reference.tsv" "fixtures/raw-json/$kind.json" > "$RUNNER_TEMP/raw-$kind.txt"
+            diff -u "fixtures/$kind.expected.txt" "$RUNNER_TEMP/raw-$kind.txt"
+          done
+          manifest=fixtures/raw-json/corrected-import.tsv
+          moon run --frozen --target js cmd/audit -- --import-answer "$manifest" > "$RUNNER_TEMP/corrected.receipt.json"
+          moon run --frozen --target js cmd/audit -- --replay-answer "$manifest" "$RUNNER_TEMP/corrected.receipt.json" > "$RUNNER_TEMP/corrected.txt"
+          diff -u fixtures/correct.expected.txt "$RUNNER_TEMP/corrected.txt"

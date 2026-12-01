@@ -114,6 +114,26 @@ moon run --frozen --target js cmd/audit -- --replay-answer fixtures/provenance/m
 工具记录使用者声明并检查重放时的文件一致性，来源身份及原始答卷与整理表的语义
 对应关系仍由使用者核准。
 
+## 直接给原始 JSON 答卷评分
+
+如果原始答卷符合本项目的 JSON v1 格式，可跳过手工整理 TSV。根对象只含
+`schema_version: 1` 和 `records` 数组。每条记录须包含字符串
+`part`、`operator`、`repeat`、`unit`，以及数值或 `null` 类型的 `value`。
+JSON `null` 表示明确未测，数字 0 表示真零。缺字段或字符串数字会报错。
+重复对象成员会被拒绝，数组里的重复记录则会保留并进入评分。复测编号是字符串，
+例如 `"01"` 保留前导零。数值按库的有限 Double 和长度单位规则处理。
+
+```sh
+moon run --frozen --target js cmd/audit -- --json-answer fixtures/main.txt fixtures/main-reference.tsv fixtures/raw-json/swapped.json
+moon run --frozen --target js cmd/audit -- --import-answer fixtures/raw-json/corrected-import.tsv > corrected-receipt.json
+moon run --frozen --target js cmd/audit -- --replay-answer fixtures/raw-json/corrected-import.tsv corrected-receipt.json
+```
+
+[人工构造的原始 JSON](fixtures/raw-json/swapped.json)保留了四处归属错配，直接评分
+报 4 条差异，交互均方为 8 → 32。配套的整理 TSV 被手工改对，旧式凭据重放仍按
+整理 TSV 评分，得到 0 条差异、8 → 8。SHA-256 绑定文件字节，无法判断整理表是否忠实
+转录了原始答卷。直接入口只接受上述项目格式，核准表仍需由使用者提供。
+
 ## 试验划分与 CI
 
 [试验清单](fixtures/splits.tsv)按 `source_group_id` 明确记录同一原始试验的变体。

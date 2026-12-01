@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "records": [
+    {"part":"3","operator":"丙","repeat":"1","value":18,"unit":"mm"},
+    {"part":"3","operator":"丙","repeat":"2","value":null,"unit":"mm"},
+    {"part":"3","operator":"丁","repeat":"1","value":19,"unit":"mm"},
+    {"part":"3","operator":"丁","repeat":"2","value":20,"unit":"mm"}
+  ]
+}

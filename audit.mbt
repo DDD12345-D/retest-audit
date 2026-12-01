@@ -20,6 +20,46 @@ fn Row::key(self : Row) -> String {
 }
 
 ///|
+fn make_row(
+  part : String,
+  operator : String,
+  repeat : String,
+  value : Double?,
+  unit : String,
+  source_line : Int32,
+  location : String,
+) -> Row raise AuditError {
+  for key in [part, operator, repeat] {
+    if key.is_empty() ||
+      key.contains("/") ||
+      key.contains("|") ||
+      key.contains("\r") ||
+      key.contains("\n") ||
+      key.contains("\t") {
+      raise InvalidInput("\{location}: invalid key")
+    }
+  }
+  let factor = match unit {
+    "mm" => 1.0
+    "cm" => 10.0
+    "um" => 0.001
+    _ => raise InvalidInput("\{location}: unsupported length unit")
+  }
+  if value is Some(v) && (!v.is_finite() || !(v * factor).is_finite()) {
+    raise InvalidInput("\{location}: nonfinite reading")
+  }
+  {
+    part,
+    operator,
+    repeat,
+    value,
+    unit,
+    mm: value.map(fn(v) { v * factor }),
+    source_line,
+  }
+}
+
+///|
 fn parse_row(
   fields : Array[String],
   reference : Bool,
@@ -28,28 +68,11 @@ fn parse_row(
   if fields.length() != (if reference { 6 } else { 5 }) {
     raise InvalidInput("TSV line \{line}: wrong column count")
   }
-  for i in 0..<3 {
-    if fields[i].is_empty() ||
-      fields[i].contains("/") ||
-      fields[i].contains("|") {
-      raise InvalidInput("TSV line \{line}: invalid key")
-    }
-  }
-  let unit = fields[4]
-  let factor = match unit {
-    "mm" => 1.0
-    "cm" => 10.0
-    "um" => 0.001
-    _ => raise InvalidInput("TSV line \{line}: unsupported length unit")
-  }
   let value = if fields[3] == "未测" {
     None
   } else {
     let v = @string.parse_double(fields[3]) catch {
       _ => raise InvalidInput("TSV line \{line}: invalid reading")
-    }
-    if !v.is_finite() || !(v * factor).is_finite() {
-      raise InvalidInput("TSV line \{line}: nonfinite reading")
     }
     Some(v)
   }
@@ -64,15 +87,15 @@ fn parse_row(
   } else {
     0
   }
-  {
-    part: fields[0],
-    operator: fields[1],
-    repeat: fields[2],
+  make_row(
+    fields[0],
+    fields[1],
+    fields[2],
     value,
-    unit,
-    mm: value.map(fn(v) { v * factor }),
+    fields[4],
     source_line,
-  }
+    "TSV line \{line}",
+  )
 }
 
 ///|

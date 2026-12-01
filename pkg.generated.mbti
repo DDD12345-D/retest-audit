@@ -20,6 +20,8 @@ pub fn evaluate(String, Array[Row], Array[Row]) -> Evaluation raise AuditError
 
 pub fn interaction_ms(Array[Row]) -> Double?
 
+pub fn parse_json_answer(String) -> Array[Row] raise AuditError
+
 pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
 
 // Errors
