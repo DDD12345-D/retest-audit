@@ -73,30 +73,22 @@ test "paired CLI report preserves the single-answer details" {
 
 ///|
 test "trial grouping and independent 3 by 2 interaction contrast" {
-  let splits = read_utf8("fixtures/splits.tsv").split("\n").collect()
-  let membership : Map[String, String] = Map([])
-  let mut variants = 0
+  let text = read_utf8("fixtures/splits.tsv")
+  assert_eq(
+    @ledger.check_splits(text),
+    "SPLITS OK rows=7 trials=3 source_groups=3",
+  )
+  let splits = text.split("\n").collect()
   for i in 1..<splits.length() {
     let line = splits[i].trim().to_owned()
     if line == "" {
       continue
     }
     let fields = line.split("\t").map(fn(s) { s.to_owned() }).collect()
-    assert_eq(fields.length(), 5)
-    for column in 2..<5 {
+    for column in 3..<6 {
       assert_true(!read_utf8("fixtures/\{fields[column]}").is_empty())
     }
-    if membership.get(fields[0]) is Some(split) {
-      assert_eq(split, fields[1])
-    }
-    membership[fields[0]] = fields[1]
-    variants += 1
   }
-  assert_eq(variants, 7)
-  assert_eq(membership.length(), 3)
-  assert_eq(membership.get("trial-001"), Some("development"))
-  assert_eq(membership.get("trial-002"), Some("development"))
-  assert_eq(membership.get("trial-003"), Some("holdout"))
   let dir = "fixtures/holdout/trial-003"
   let ref_rows = @ledger.parse_table(
     read_utf8(dir + "/reference.tsv"),

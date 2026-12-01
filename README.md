@@ -84,7 +84,19 @@ B 分别为 8/8 和 4/4，总体 **12/12**。逐试验百分比的算术平均�
 
 ## 试验划分与 CI
 
-[试验清单](fixtures/splits.tsv)使用试验 ID 分组。首轮的 `trial-001`、`trial-002`
+[试验清单](fixtures/splits.tsv)按 `source_group_id` 明确记录同一原始试验的变体。
+表头依次为 `trial_id source_group_id split source reference candidate`。
+已有清单在 `trial_id` 后补上来源分组列。同源项可以有不同试验 ID，
+但必须同属 `development` 或 `holdout`。同一试验 ID 的分组声明也必须一致。
+
+```sh
+moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv
+```
+
+检查只使用显式声明。试验 ID 的相似程度、路径或原文内容均不参与推断同源关系。
+存在跨组冲突时命令失败，提示来源分组和两条冲突行号。
+
+首轮的 `trial-001`、`trial-002`
 在开发集。新合成试验 `trial-003` 单独放入留出目录，3 个零件、2 名检验员、
 每格 2 次复测。它是已知答案的留出样例，未用来声称盲测或模型泛化。后续同一
 试验的原文改写及所有候选版本均沿用相同试验 ID 和分组。历史 A/B 只作统计回归。

@@ -41,3 +41,10 @@ jobs:
           diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/batch.txt"
           moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv --json > "$RUNNER_TEMP/batch.json"
           diff -u fixtures/batch.expected.json "$RUNNER_TEMP/batch.json"
+          moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv > "$RUNNER_TEMP/splits.txt"
+          grep -Fx 'SPLITS OK rows=7 trials=3 source_groups=3' "$RUNNER_TEMP/splits.txt"
+          if moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits-cross-group.tsv > "$RUNNER_TEMP/split-error.txt" 2>&1; then
+            echo 'Expected cross-split declaration to fail'
+            exit 1
+          fi
+          grep -Fx 'source group source-shared crosses development/holdout at lines 2 and 3' "$RUNNER_TEMP/split-error.txt"

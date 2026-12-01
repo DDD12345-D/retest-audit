@@ -1,0 +1,3 @@
+trial_id	source_group_id	split	source	reference	candidate
+trial-first	source-shared	development	main.txt	main-reference.tsv	correct.tsv
+trial-rephrased	source-shared	holdout	holdout/trial-003/source.txt	holdout/trial-003/reference.tsv	holdout/trial-003/candidate.tsv

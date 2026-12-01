@@ -3,8 +3,18 @@ extern "js" fn read_utf8(path : String) -> String =
   #| (path) => require("node:fs").readFileSync(path, "utf8")
 
 ///|
+extern "js" fn report_cli_error(message : String) -> Unit =
+  #| (message) => { console.error(message); process.exitCode = 1; }
+
+///|
 fn main raise {
   let args = @env.args()
+  if args.length() == 4 && args[2] == "--check-splits" {
+    println(@ledger.check_splits(read_utf8(args[3]))) catch {
+      @ledger.InvalidInput(message) => report_cli_error(message)
+    }
+    return
+  }
   if args.length() == 5 && args[2] == "--batch" && args[4] == "--json" {
     println(@ledger.compare_batch_json(load_batch(args[3])).stringify())
     return
@@ -15,7 +25,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --batch MANIFEST.tsv [--json]",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-splits SPLITS.tsv",
     )
   }
   let source = read_utf8(args[2])

@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn check_splits(String) -> String raise AuditError
+
 pub fn compare(String, Array[Row], Array[Row]) -> String raise AuditError
 
 pub fn compare_batch(Array[Trial]) -> String raise AuditError
