@@ -92,7 +92,7 @@ test "trial grouping and independent 3 by 2 interaction contrast" {
     membership[fields[0]] = fields[1]
     variants += 1
   }
-  assert_eq(variants, 5)
+  assert_eq(variants, 7)
   assert_eq(membership.length(), 3)
   assert_eq(membership.get("trial-001"), Some("development"))
   assert_eq(membership.get("trial-002"), Some("development"))

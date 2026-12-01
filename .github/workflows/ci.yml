@@ -37,3 +37,5 @@ jobs:
           done
           moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv fixtures/correct.tsv > "$RUNNER_TEMP/pair.txt"
           diff -u fixtures/pair.expected.txt "$RUNNER_TEMP/pair.txt"
+          moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv > "$RUNNER_TEMP/batch.txt"
+          diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/batch.txt"

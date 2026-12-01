@@ -5,9 +5,13 @@ extern "js" fn read_utf8(path : String) -> String =
 ///|
 fn main raise {
   let args = @env.args()
+  if args.length() == 4 && args[2] == "--batch" {
+    println(@ledger.compare_batch(load_batch(args[3])))
+    return
+  }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --batch MANIFEST.tsv",
     )
   }
   let source = read_utf8(args[2])

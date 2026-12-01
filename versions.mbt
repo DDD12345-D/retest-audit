@@ -13,6 +13,11 @@ pub fn compare_versions(
 ) -> String raise AuditError {
   let a = evaluate(source, reference, first)
   let b = evaluate(source, reference, second)
+  render_pair(a, b)
+}
+
+///|
+fn render_pair(a : Evaluation, b : Evaluation) -> String {
   let delta = b.score.correct_keys - a.score.correct_keys
   let output = [
     a.score.line("A"),

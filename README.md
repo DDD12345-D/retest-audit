@@ -55,6 +55,26 @@ moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-refer
 `FIXED` 和 `REGRESSED` 分别表示 A 到 B 消失和新出现的出错键。两版均出错的键
 可从详细报告对照。漏行、额外键和重复都会使交互均方比较不可用。
 
+## 批量评分
+
+```sh
+moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv
+```
+
+[批次清单](fixtures/batch.tsv)是 UTF-8 TSV，表头依次为
+`trial_id source reference candidate_a candidate_b`。每行对应一个独立试验，
+路径相对于清单目录。同一个试验 ID 在一个批次只允许出现一次。同一试验的改写
+不得另立 ID 重复计分。
+
+批量报告保留逐试验得分、额外键计数和原文证据。总分分子是各试验的正确核准键
+之和，分母是各试验的核准键数之和。相同文本键出现在独立试验时，每个试验各计一次。
+同一试验内的额外键计入 `extra_keys` 和出错键，分母保持原核准键数。交互均方按
+试验各算各的。
+
+实测 A 的两个试验分别为 4/8 和 1/4，总体 **5/12**，有 1 个额外键。
+B 分别为 8/8 和 4/4，总体 **12/12**。逐试验百分比的算术平均会把 A 算成
+37.5%，按核准键加权是 41.67%。[批量预期输出](fixtures/batch.expected.txt)
+
 ## 试验划分与 CI
 
 [试验清单](fixtures/splits.tsv)使用试验 ID 分组。首轮的 `trial-001`、`trial-002`

@@ -4,6 +4,8 @@ package "DDD12345-D/retest-audit"
 // Values
 pub fn compare(String, Array[Row], Array[Row]) -> String raise AuditError
 
+pub fn compare_batch(Array[Trial]) -> String raise AuditError
+
 pub fn compare_versions(String, Array[Row], Array[Row], Array[Row]) -> String raise AuditError
 
 pub fn evaluate(String, Array[Row], Array[Row]) -> Evaluation raise AuditError
@@ -43,6 +45,14 @@ pub struct Score {
   correct_unmeasured : Int32
   correct_true_zero : Int32
   unit_equivalent : Int32
+}
+
+pub(all) struct Trial {
+  id : String
+  source : String
+  reference : Array[Row]
+  first : Array[Row]
+  second : Array[Row]
 }
 
 // Type aliases
