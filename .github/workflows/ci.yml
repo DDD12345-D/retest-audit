@@ -40,6 +40,7 @@ jobs:
           test ! -s "$RUNNER_TEMP/help.stderr"
           grep -qF 'Usage: audit [--] SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]' "$RUNNER_TEMP/help.txt"
           grep -qF 'audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json' "$RUNNER_TEMP/help.txt"
+          grep -qF 'audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv' "$RUNNER_TEMP/help.txt"
           node "$cli" -h > "$RUNNER_TEMP/help-short.txt" 2> "$RUNNER_TEMP/help.stderr"
           test ! -s "$RUNNER_TEMP/help.stderr"
           diff -u "$RUNNER_TEMP/help.txt" "$RUNNER_TEMP/help-short.txt"
@@ -198,6 +199,25 @@ jobs:
           cohort_args=("$cohort/splits.tsv" "$cohort/set.tsv")
           moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/freeze.json"
           diff -u "$cohort/freeze.expected.json" "$cohort/freeze.json"
+          node "$cli" --blind-usage "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/usage-simulated.tsv" > "$cohort/usage.json"
+          diff -u "$cohort/usage.expected.json" "$cohort/usage.json"
+          usage_row_error() {
+            local status=0
+            node "$cli" --blind-usage "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/usage-invalid.tsv" > "$cohort/usage.stdout" 2> "$cohort/usage.stderr" || status=$?
+            test "$status" -eq 1
+            test ! -s "$cohort/usage.stdout"
+            grep -Fx "$1" "$cohort/usage.stderr"
+          }
+          (head -n 2 "$cohort/usage-simulated.tsv"; sed -n '2p' "$cohort/usage-simulated.tsv") > "$cohort/usage-invalid.tsv"
+          usage_row_error 'usage TSV line 3 call_id: repeated ID (first at line 2)'
+          (head -n 1 "$cohort/usage-simulated.tsv"; printf 'id\ttrial-999\ta\tfailure\t\tunknown\t0\n') > "$cohort/usage-invalid.tsv"
+          usage_row_error 'usage TSV line 2 trial_id: not in the frozen set'
+          (head -n 1 "$cohort/usage-simulated.tsv"; printf 'id\ttrial-005\tc\tfailure\t\tunknown\t0\n') > "$cohort/usage-invalid.tsv"
+          usage_row_error 'usage TSV line 2 variant: expected a or b'
+          (head -n 1 "$cohort/usage-simulated.tsv"; printf 'id\ttrial-005\ta\tfailure\t\t1.5\t0\n') > "$cohort/usage-invalid.tsv"
+          usage_row_error 'usage TSV line 2 input_tokens: expected a nonnegative decimal integer or unknown'
+          (head -n 2 "$cohort/usage-simulated.tsv"; printf 'id\ttrial-005\tb\tsuccess\tsim-a1\t0\t0\n') > "$cohort/usage-invalid.tsv"
+          usage_row_error 'usage TSV line 3 retry_of: expected an earlier call in the same trial and variant'
           status=0
           moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/all-missing.json" || status=$?
           test "$status" -eq 2

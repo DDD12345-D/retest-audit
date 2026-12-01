@@ -1,6 +1,8 @@
 import {
   "DDD12345-D/retest-audit" @ledger,
+  "moonbitlang/core/bigint",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
 }
 
 pkgtype(kind: "executable")

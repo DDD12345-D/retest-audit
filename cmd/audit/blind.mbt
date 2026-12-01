@@ -130,14 +130,23 @@ fn blind_answer_contract() -> Json {
 }
 
 ///|
+fn blind_variant_is_a(variant : String) -> Bool raise AnswerError {
+  match variant {
+    "a" => true
+    "b" => false
+    _ => raise InvalidAnswer("blind request variant must be a or b")
+  }
+}
+
+///|
 fn BlindTrial::request(
   self : BlindTrial,
   variant : String,
 ) -> String raise AnswerError {
-  let prompt = match variant {
-    "a" => self.prompts.0.content
-    "b" => self.prompts.1.content
-    _ => raise InvalidAnswer("blind request variant must be a or b")
+  let prompt = if blind_variant_is_a(variant) {
+    self.prompts.0.content
+  } else {
+    self.prompts.1.content
   }
   Json::object({
     "schema_version": Json::number(1.0),

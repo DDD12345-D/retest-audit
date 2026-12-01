@@ -1,0 +1,8 @@
+call_id	trial_id	variant	status	retry_of	input_tokens	output_tokens
+sim-a1	trial-005	a	failure		100	unknown
+sim-a2	trial-005	a	failure	sim-a1	120	0
+sim-a3	trial-005	a	success	sim-a2	130	24
+sim-a4	trial-006	a	success		0	unknown
+sim-b1	trial-005	b	success		90	20
+sim-b2	trial-006	b	failure		unknown	unknown
+sim-b3	trial-006	b	success	sim-b2	105	30

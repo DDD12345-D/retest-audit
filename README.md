@@ -320,6 +320,21 @@ moon run --frozen --target js cmd/audit -- --verify-blind-response "$f/splits.ts
 
 凭据可记录收到的任意字节，包括之后会被判为无效的答卷。未收到答卷时没有答卷凭据，配对报告仍保留该槽。模型与版本字段来自操作者的声明，凭据核对文件绑定关系。独立的评分和重放仍按冻结集合中的原始答卷文件运行。
 
+### 离线汇总调用用量
+
+可按已冻结的试验与 A/B 槽登记每次调用，包括失败和重试。用量 TSV 的列依次为
+`call_id trial_id variant status retry_of input_tokens output_tokens`。每行使用唯一
+`call_id`，状态填 `success` 或 `failure`。首次调用的 `retry_of` 留空，重试填写同一槽较早一行的 ID。两类 token 数各填非负十进制整数，未知可填 `unknown` 或留空。
+
+```sh
+f=fixtures/blind-set
+moon run --frozen --target js cmd/audit -- --blind-usage "$f/splits.tsv" "$f/set.tsv" "$f/freeze.expected.json" "$f/usage-simulated.tsv"
+```
+
+人工模拟中，A 的 4 次调用合计有 350 个已知输入 token（4/4 次）和 24 个已知输出 token（2/4 次）。B 的 3 次调用分别为 195 和 50，两列均覆盖 2/3 次。报告分别给出全部调用、失败和重试三组。失败的重试可同时进入后两组，两组小计有重叠。每行调用明细保留失败状态和重试关系。
+
+报告按输入、输出分别列出已知与未知的调用数，已知小计使用十进制字符串，完全未知时为 `null`。记录的零仍计入已知覆盖。此命令只读取冻结集合和台账，原评分与冻结文件不受影响。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。
