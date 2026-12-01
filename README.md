@@ -75,6 +75,13 @@ moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv
 B 分别为 8/8 和 4/4，总体 **12/12**。逐试验百分比的算术平均会把 A 算成
 37.5%，按核准键加权是 41.67%。[批量预期输出](fixtures/batch.expected.txt)
 
+在批量命令末尾加 `--json` 可输出 JSON。当前 `schema_version` 为 1，
+`totals` 包含两版的正确键、核准键、问题数和额外键。每个试验记录
+`fixed_keys`、`regressed_keys` 和两版的 `findings`。明细包含诊断码、
+键、候选行数、数值和单位，以及有核准行时的原文行号与文本。
+未测读数的 `value` 为 `null`，没有唯一候选读数时 `actual` 为 `null`。
+交互均方不可比时 `interaction_ms` 为 `null`。
+
 ## 试验划分与 CI
 
 [试验清单](fixtures/splits.tsv)使用试验 ID 分组。首轮的 `trial-001`、`trial-002`

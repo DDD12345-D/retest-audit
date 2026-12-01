@@ -14,3 +14,24 @@ test "batch manifest paths and weighted totals match the reference report" {
   )
   assert_true(report.contains("SCORE B correct=12/12"))
 }
+
+///|
+test "batch JSON preserves expected scores and structured evidence" {
+  let json = @ledger.compare_batch_json(load_batch("fixtures/batch.tsv"))
+  assert_eq(
+    json.stringify() + "\n",
+    read_utf8("fixtures/batch.expected.json").replace_all(old="\r\n", new="\n"),
+  )
+  let first = @ledger.evaluate(
+    read_utf8("fixtures/main.txt"),
+    @ledger.parse_table(
+      read_utf8("fixtures/main-reference.tsv"),
+      reference=true,
+    ),
+    @ledger.parse_table(read_utf8("fixtures/swapped.tsv"), reference=false),
+  )
+  assert_eq(first.findings.length(), 4)
+  assert_eq(first.findings[0].code, "VALUE_MISMATCH")
+  assert_eq(first.findings[0].expected.unwrap().source_line, 8)
+  assert_eq(first.findings[0].actual.unwrap().value, Some(15.0))
+}

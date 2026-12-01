@@ -39,3 +39,5 @@ jobs:
           diff -u fixtures/pair.expected.txt "$RUNNER_TEMP/pair.txt"
           moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv > "$RUNNER_TEMP/batch.txt"
           diff -u fixtures/batch.expected.txt "$RUNNER_TEMP/batch.txt"
+          moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv --json > "$RUNNER_TEMP/batch.json"
+          diff -u fixtures/batch.expected.json "$RUNNER_TEMP/batch.json"

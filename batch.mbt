@@ -24,12 +24,14 @@ fn total_score(a : Score, b : Score) -> Score {
 ///|
 /// Score independent trials. The denominator sums reference keys across
 /// trials. A key used in two trials counts once per trial.
-pub fn compare_batch(trials : Array[Trial]) -> String raise AuditError {
+fn evaluate_batch(
+  trials : Array[Trial],
+) -> (Array[(String, Evaluation, Evaluation)], Score, Score) raise AuditError {
   if trials.is_empty() {
     raise InvalidInput("batch must contain at least one trial")
   }
   let ids : Map[String, Bool] = Map([])
-  let reports : Array[String] = []
+  let results : Array[(String, Evaluation, Evaluation)] = []
   let zero : Score = {
     reference_keys: 0,
     correct_keys: 0,
@@ -62,7 +64,17 @@ pub fn compare_batch(trials : Array[Trial]) -> String raise AuditError {
     }
     a_total = total_score(a_total, a.score)
     b_total = total_score(b_total, b.score)
-    reports.push("TRIAL \{trial.id}")
+    results.push((trial.id, a, b))
+  }
+  (results, a_total, b_total)
+}
+
+///|
+pub fn compare_batch(trials : Array[Trial]) -> String raise AuditError {
+  let (results, a_total, b_total) = evaluate_batch(trials)
+  let reports : Array[String] = []
+  for (id, a, b) in results {
+    reports.push("TRIAL \{id}")
     reports.push(render_pair(a, b))
   }
   let delta = b_total.correct_keys - a_total.correct_keys

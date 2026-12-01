@@ -1,10 +1,16 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "DDD12345-D/retest-audit"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 pub fn compare(String, Array[Row], Array[Row]) -> String raise AuditError
 
 pub fn compare_batch(Array[Trial]) -> String raise AuditError
+
+pub fn compare_batch_json(Array[Trial]) -> @json.Json raise AuditError
 
 pub fn compare_versions(String, Array[Row], Array[Row], Array[Row]) -> String raise AuditError
 
@@ -23,7 +29,19 @@ pub suberror AuditError {
 pub struct Evaluation {
   score : Score
   bad_keys : Array[String]
+  findings : Array[Finding]
+  candidate_rows : Int32
+  interaction : (Double, Double)?
   report : String
+}
+
+pub struct Finding {
+  code : String
+  key : String
+  expected : Row?
+  actual : Row?
+  source_text : String?
+  candidate_count : Int32
 }
 
 pub struct Row {

@@ -143,7 +143,40 @@ pub struct Score {
 pub struct Evaluation {
   score : Score
   bad_keys : Array[String]
+  findings : Array[Finding]
+  candidate_rows : Int32
+  interaction : (Double, Double)?
   report : String
+}
+
+///|
+pub struct Finding {
+  code : String
+  key : String
+  expected : Row?
+  actual : Row?
+  source_text : String?
+  candidate_count : Int32
+}
+
+///|
+fn Finding::line(self : Finding) -> String {
+  let start = "\{self.code} \{self.key}"
+  let detail = if self.code == "DUPLICATE_KEY" {
+    " count=\{self.candidate_count}"
+  } else {
+    match (self.expected, self.actual) {
+      (Some(expected), Some(actual)) =>
+        " expected=\{show_reading(expected)} got=\{show_reading(actual)}"
+      (Some(expected), None) => " expected=\{show_reading(expected)}"
+      _ => ""
+    }
+  }
+  let evidence = match (self.expected, self.source_text) {
+    (Some(row), Some(text)) => "line=\{row.source_line} | \{text}"
+    _ => "line=- | no matching reference row"
+  }
+  start + detail + " | " + evidence
 }
 
 ///|
@@ -185,7 +218,7 @@ pub fn evaluate(
     }
   }
   keys.sort()
-  let output : Array[String] = []
+  let findings : Array[Finding] = []
   let mut issues = 0
   let mut equivalents = 0
   let mut bad_reference_keys = 0
@@ -198,26 +231,39 @@ pub fn evaluate(
     let expected = ref_by_key.get(key)
     let actual = candidates.get(key).unwrap_or([])
     let before = issues
-    let evidence = match expected {
-      Some(row) =>
-        "line=\{row.source_line} | \{lines[row.source_line - 1].trim_end().to_owned()}"
-      None => "line=- | no matching reference row"
+    let source_text = expected.map(fn(row) {
+      lines[row.source_line - 1].trim_end().to_owned()
+    })
+    let describe = fn(code : String, value : Row?) {
+      findings.push({
+        code,
+        key,
+        expected,
+        actual: value,
+        source_text,
+        candidate_count: actual.length(),
+      })
     }
     if actual.length() > 1 {
-      output.push("DUPLICATE_KEY \{key} count=\{actual.length()} | \{evidence}")
+      describe("DUPLICATE_KEY", None)
       issues += 1
       keys_agree = false
     }
     match (expected, actual.length()) {
-      (Some(row), 0) => {
-        output.push(
-          "MISSING_ROW \{key} expected=\{show_reading(row)} | \{evidence}",
-        )
+      (Some(_), 0) => {
+        describe("MISSING_ROW", None)
         issues += 1
         keys_agree = false
       }
       (None, _) => {
-        output.push("EXTRA_ROW \{key} | \{evidence}")
+        describe(
+          "EXTRA_ROW",
+          if actual.length() == 1 {
+            Some(actual[0])
+          } else {
+            None
+          },
+        )
         issues += 1
         extra_keys += 1
         keys_agree = false
@@ -226,9 +272,7 @@ pub fn evaluate(
         let other = actual[0]
         match value_difference(row, other) {
           Some(code) => {
-            output.push(
-              "\{code} \{key} expected=\{show_reading(row)} got=\{show_reading(other)} | \{evidence}",
-            )
+            describe(code, Some(other))
             issues += 1
           }
           None => {
@@ -238,9 +282,7 @@ pub fn evaluate(
               _ => ()
             }
             if row.unit != other.unit && row.mm is Some(_) {
-              output.push(
-                "UNIT_EQUIVALENT \{key} expected=\{show_reading(row)} got=\{show_reading(other)} | \{evidence}",
-              )
+              describe("UNIT_EQUIVALENT", Some(other))
               equivalents += 1
             }
           }
@@ -255,6 +297,7 @@ pub fn evaluate(
       }
     }
   }
+  let output = findings.map(fn(finding) { finding.line() })
   output.push(
     "SUMMARY reference=\{reference.length()} candidate=\{candidate.length()} issues=\{issues} unit_equivalent=\{equivalents}",
   )
@@ -263,13 +306,17 @@ pub fn evaluate(
   } else {
     (None, None)
   }
-  match statistics {
-    (Some(a), Some(b)) =>
+  let interaction = match statistics {
+    (Some(a), Some(b)) => {
       output.push("INTERACTION_MS reference=\{a} candidate=\{b} unit=mm^2")
-    _ =>
+      Some((a, b))
+    }
+    _ => {
       output.push(
         "INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates",
       )
+      None
+    }
   }
   {
     score: {
@@ -283,6 +330,9 @@ pub fn evaluate(
       unit_equivalent: equivalents,
     },
     bad_keys,
+    findings,
+    candidate_rows: candidate.length(),
+    interaction,
     report: output.join("\n"),
   }
 }
