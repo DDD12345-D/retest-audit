@@ -176,6 +176,11 @@ moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv
 两次复测下交互平方和为 `(2−4)² + (4−4)² + (6−4)² = 8`。
 交互自由度为 2，所以交互均方为 4 mm²。
 
+开发集的 [trial-004](fixtures/challenge/trial-004/) 合成难例保留完全相同的
+换算后读数集合。一条与别处同为 10 mm 的记录被记入错误键，形成一处漏行和
+一处重复；另有两条读数互换轮次。四个正确键混用 cm、um，均识别为等价，
+总得分 4/8。若两条等值记录换位后每个键的读数完全相同，仅凭输入表无法区分。
+
 [CI 配置](.github/workflows/ci.yml)固定官方 MoonBit `1.0.0-rc1+3c0520448`
 与 Node.js `24.21.0`。在仓库根目录运行上面的检查、构建和测试命令，并加
 `--frozen`。工作流同时比较双答卷 CLI 的完整输出。首轮 MoonExtract 对照使用

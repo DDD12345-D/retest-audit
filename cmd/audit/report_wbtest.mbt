@@ -76,7 +76,7 @@ test "trial grouping and independent 3 by 2 interaction contrast" {
   let text = read_utf8("fixtures/splits.tsv")
   assert_eq(
     @ledger.check_splits(text),
-    "SPLITS OK rows=7 trials=3 source_groups=3",
+    "SPLITS OK rows=8 trials=4 source_groups=4",
   )
   let splits = text.split("\n").collect()
   for i in 1..<splits.length() {

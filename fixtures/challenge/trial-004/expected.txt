@@ -1,0 +1,10 @@
+DUPLICATE_KEY 7/乙/1 count=2 | line=4 | 零件7，检验员乙，第1次：10 mm。
+UNIT_EQUIVALENT 7/乙/2 expected=20 mm got=2 cm | line=5 | 零件7，检验员乙，第2次：20 mm。
+UNIT_EQUIVALENT 7/甲/1 expected=0 mm got=0 cm | line=2 | 零件7，检验员甲，第1次：0 mm。
+MISSING_ROW 7/甲/2 expected=10 mm | line=3 | 零件7，检验员甲，第2次：10 mm。
+VALUE_MISMATCH 8/乙/1 expected=30 mm got=40 mm | line=8 | 零件8，检验员乙，第1次：30 mm。
+VALUE_MISMATCH 8/乙/2 expected=40 mm got=30 mm | line=9 | 零件8，检验员乙，第2次：40 mm。
+UNIT_EQUIVALENT 8/甲/1 expected=20 mm got=20000 um | line=6 | 零件8，检验员甲，第1次：20 mm。
+UNIT_EQUIVALENT 8/甲/2 expected=30 mm got=3 cm | line=7 | 零件8，检验员甲，第2次：30 mm。
+SUMMARY reference=8 candidate=8 issues=4 unit_equivalent=4
+INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates

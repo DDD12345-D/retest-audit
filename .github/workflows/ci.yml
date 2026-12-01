@@ -42,7 +42,7 @@ jobs:
           moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv --json > "$RUNNER_TEMP/batch.json"
           diff -u fixtures/batch.expected.json "$RUNNER_TEMP/batch.json"
           moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv > "$RUNNER_TEMP/splits.txt"
-          grep -Fx 'SPLITS OK rows=7 trials=3 source_groups=3' "$RUNNER_TEMP/splits.txt"
+          grep -Fx 'SPLITS OK rows=8 trials=4 source_groups=4' "$RUNNER_TEMP/splits.txt"
           if moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits-cross-group.tsv > "$RUNNER_TEMP/split-error.txt" 2>&1; then
             echo 'Expected cross-split declaration to fail'
             exit 1
@@ -104,3 +104,6 @@ jobs:
             exit 1
           fi
           grep -Fx 'source quote not found at line 3 for 1/甲/1' "$RUNNER_TEMP/evidence-error.txt"
+          challenge=fixtures/challenge/trial-004
+          moon run --frozen --target js cmd/audit -- "$challenge/source.txt" "$challenge/reference.tsv" "$challenge/candidate.tsv" > "$RUNNER_TEMP/challenge.txt"
+          diff -u "$challenge/expected.txt" "$RUNNER_TEMP/challenge.txt"

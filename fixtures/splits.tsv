@@ -6,3 +6,4 @@ trial-002	source-002	development	incomplete.txt	incomplete-reference.tsv	missing
 trial-002	source-002	development	incomplete.txt	incomplete-reference.tsv	batch/missing-extra.tsv
 trial-002	source-002	development	incomplete.txt	incomplete-reference.tsv	batch/incomplete-correct.tsv
 trial-003	source-003	holdout	holdout/trial-003/source.txt	holdout/trial-003/reference.tsv	holdout/trial-003/candidate.tsv
+trial-004	source-004	development	challenge/trial-004/source.txt	challenge/trial-004/reference.tsv	challenge/trial-004/candidate.tsv
