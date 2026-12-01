@@ -12,6 +12,7 @@ pub struct Row {
   unit : String
   mm : Double?
   source_line : Int32
+  source_quote : String?
 }
 
 ///|
@@ -56,6 +57,7 @@ fn make_row(
     unit,
     mm: value.map(fn(v) { v * factor }),
     source_line,
+    source_quote: None,
   }
 }
 
@@ -106,20 +108,32 @@ pub fn parse_table(
   let lines = text.split("\n").collect()
   let expected = "part\toperator\trepeat\tvalue\tunit" +
     (if reference { "\tsource_line" } else { "" })
-  if lines.is_empty() || lines[0].trim_end().to_owned() != expected {
+  let header = if lines.is_empty() {
+    ""
+  } else {
+    lines[0].trim_end().to_owned()
+  }
+  let quoted = reference && header == expected + "\tsource_quote"
+  if header != expected && !quoted {
     raise InvalidInput("unexpected TSV header")
   }
   let rows : Array[Row] = []
   for i in 1..<lines.length() {
     let line = lines[i].trim(char_set="\r").to_owned()
     if line != "" {
-      rows.push(
-        parse_row(
-          line.split("\t").map(fn(f) { f.to_owned() }).collect(),
-          reference,
-          i + 1,
-        ),
-      )
+      let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
+      if quoted {
+        if fields.length() != 7 || fields[6].is_blank() {
+          raise InvalidInput(
+            "TSV line \{i + 1}: expected a nonempty source_quote",
+          )
+        }
+        let quote = fields[6]
+        let row = parse_row(Array::makei(6, n => fields[n]), reference, i + 1)
+        rows.push({ ..row, source_quote: Some(quote), })
+      } else {
+        rows.push(parse_row(fields, reference, i + 1))
+      }
     }
   }
   if reference && rows.is_empty() {
@@ -203,6 +217,26 @@ fn Finding::line(self : Finding) -> String {
 }
 
 ///|
+fn evidence_line(
+  lines : Array[StringView],
+  row : Row,
+) -> String raise AuditError {
+  let key = row.key()
+  if row.source_line < 1 ||
+    row.source_line > lines.length() ||
+    lines[row.source_line - 1].trim().to_owned().is_empty() {
+    raise InvalidInput("invalid source line for \{key}")
+  }
+  let text = lines[row.source_line - 1].trim(char_set="\r").to_owned()
+  if row.source_quote is Some(quote) && !text.contains(quote) {
+    raise InvalidInput(
+      "source quote not found at line \{row.source_line} for \{key}",
+    )
+  }
+  text.trim_end().to_owned()
+}
+
+///|
 fn index_reference(
   lines : Array[StringView],
   reference : Array[Row],
@@ -216,11 +250,7 @@ fn index_reference(
     if index.get(key) is Some(_) {
       raise InvalidInput("duplicate reference key: \{key}")
     }
-    if row.source_line < 1 ||
-      row.source_line > lines.length() ||
-      lines[row.source_line - 1].trim().to_owned().is_empty() {
-      raise InvalidInput("invalid source line for \{key}")
-    }
+    ignore(evidence_line(lines, row))
     index[key] = row
   }
   index
@@ -232,6 +262,21 @@ pub fn validate_reference(
   reference : Array[Row],
 ) -> Unit raise AuditError {
   ignore(index_reference(source.split("\n").collect(), reference))
+}
+
+///|
+pub fn show_evidence(
+  source : String,
+  reference : Array[Row],
+  key : String,
+) -> String raise AuditError {
+  let lines = source.split("\n").collect()
+  let index = index_reference(lines, reference)
+  guard index.get(key) is Some(row) else {
+    raise InvalidInput("reference key not found: \{key}")
+  }
+  let text = evidence_line(lines, row)
+  "EVIDENCE \{key} | line=\{row.source_line} | \{text}"
 }
 
 ///|

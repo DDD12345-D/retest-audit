@@ -24,6 +24,8 @@ pub fn parse_json_answer(String) -> Array[Row] raise AuditError
 
 pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
 
+pub fn show_evidence(String, Array[Row], String) -> String raise AuditError
+
 pub fn validate_reference(String, Array[Row]) -> Unit raise AuditError
 
 // Errors
@@ -58,6 +60,7 @@ pub struct Row {
   unit : String
   mm : Double?
   source_line : Int32
+  source_quote : String?
 }
 
 pub struct Score {

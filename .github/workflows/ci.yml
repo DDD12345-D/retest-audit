@@ -96,3 +96,11 @@ jobs:
           done
           moon run --frozen --target js cmd/audit -- fixtures/main.txt "$RUNNER_TEMP/valid-ref.tsv" "$RUNNER_TEMP/valid-candidate.tsv" > "$RUNNER_TEMP/utf.valid"
           grep -Fx 'SUMMARY reference=1 candidate=1 issues=0 unit_equivalent=0' "$RUNNER_TEMP/utf.valid"
+          moon run --frozen --target js cmd/audit -- --check-evidence fixtures/main.txt fixtures/evidence/verified.tsv
+          moon run --frozen --target js cmd/audit -- --show-evidence fixtures/main.txt fixtures/evidence/verified.tsv '2/甲/1' > "$RUNNER_TEMP/evidence.txt"
+          grep -Fx 'EVIDENCE 2/甲/1 | line=6 | 零件2，检验员甲，第1次：15 mm。' "$RUNNER_TEMP/evidence.txt"
+          if moon run --frozen --target js cmd/audit -- --check-evidence fixtures/main.txt fixtures/evidence/wrong-line.tsv > "$RUNNER_TEMP/evidence-error.txt" 2>&1; then
+            echo 'Expected mismatched quotation to fail'
+            exit 1
+          fi
+          grep -Fx 'source quote not found at line 3 for 1/甲/1' "$RUNNER_TEMP/evidence-error.txt"

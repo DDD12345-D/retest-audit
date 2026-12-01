@@ -140,6 +140,19 @@ moon run --frozen --target js cmd/audit -- --replay-answer fixtures/raw-json/cor
 整理 TSV 评分，得到 0 条差异、8 → 8。SHA-256 绑定文件字节，无法判断整理表是否忠实
 转录了原始答卷。直接入口只接受上述项目格式，核准表仍需由使用者提供。
 
+## 核对和回看原文证据
+
+```sh
+moon run --frozen --target js cmd/audit -- --check-evidence fixtures/main.txt fixtures/evidence/verified.tsv
+moon run --frozen --target js cmd/audit -- --show-evidence fixtures/main.txt fixtures/evidence/verified.tsv '2/甲/1'
+```
+
+核准表可在 `source_line` 后增加 `source_quote`，每行填人工核准的非空原文引文。
+引用行号不能越界或指向空行，引文必须实际出现在所指行。旧核准表仍可使用，只检查
+行号和非空行。上述案例回看第 6 行。将首条引文错连到非空第 3 行的反例会报错：
+`fixtures/evidence/wrong-line.tsv`。文字评分也应用相同证据检查。
+引文命中只确认定位，不核验引文与数值或归属在语义上是否一致。
+
 ## 试验划分与 CI
 
 [试验清单](fixtures/splits.tsv)按 `source_group_id` 明确记录同一原始试验的变体。

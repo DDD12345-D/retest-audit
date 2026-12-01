@@ -5,6 +5,27 @@ extern "js" fn report_cli_error(message : String) -> Unit =
 ///|
 fn main raise {
   let args = @env.args()
+  if (args.length() == 5 && args[2] == "--check-evidence") ||
+    (args.length() == 6 && args[2] == "--show-evidence") {
+    try {
+      let source = read_saved_file(args[3], "source").content
+      let reference = @ledger.parse_table(
+        read_saved_file(args[4], "reference").content,
+        reference=true,
+      )
+      if args.length() == 5 {
+        @ledger.validate_reference(source, reference)
+        println("EVIDENCE OK reference_keys=\{reference.length()}")
+      } else {
+        println(@ledger.show_evidence(source, reference, args[5]))
+      }
+    } catch {
+      InvalidAnswer(message) | @ledger.InvalidInput(message) =>
+        report_cli_error(message)
+      _ => report_cli_error("cannot validate input")
+    }
+    return
+  }
   if args.length() == 4 && args[2] == "--check-batch" {
     let trials = load_batch(args[3]) catch {
       BadManifest(message) => {
@@ -75,7 +96,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json",
     )
   }
   try {
