@@ -1,0 +1,202 @@
+///|
+priv struct BlindEntry {
+  trial : BlindTrial
+  first : String
+  second : String
+}
+
+///|
+priv struct BlindCohort {
+  entries : Array[BlindEntry]
+  mode : String
+  freeze : String
+}
+
+///|
+fn load_blind_cohort(
+  splits_path : String,
+  set_path : String,
+) -> BlindCohort raise AnswerError {
+  let splits = read_blind_splits(splits_path)
+  let plans = read_saved_file(set_path, "blind set")
+  let lines = plans.content.split("\n").collect()
+  if lines[0].trim(char_set="\r").to_owned() != "plan\tanswer_a\tanswer_b" {
+    raise InvalidAnswer(
+      "blind set requires plan, answer_a and answer_b columns",
+    )
+  }
+  let entries : Array[BlindEntry] = []
+  let ids : Map[String, Bool] = Map([])
+  let groups : Map[String, Bool] = Map([])
+  let answer_paths : Map[String, Bool] = Map([])
+  for i in 1..<lines.length() {
+    let line = lines[i].trim(char_set="\r").to_owned()
+    if line == "" {
+      continue
+    }
+    let fields = line.split("\t").map(fn(field) { field.to_owned() }).collect()
+    let at = "blind set line \{i + 1}"
+    guard fields is [plan, first, second] &&
+      !fields.any(fn(field) {
+        field.is_blank() ||
+        field != field.trim().to_owned() ||
+        field.contains("\r") ||
+        is_absolute_file(field)
+      }) else {
+      raise InvalidAnswer("\{at}: expected three nonempty relative paths")
+    }
+    let trial = load_blind_trial(
+      splits_path,
+      resolve_batch_path(set_path, plan),
+      splits,
+    ) catch {
+      InvalidAnswer(message) => raise InvalidAnswer("\{at}: \{message}")
+    }
+    if ids.get(trial.id) is Some(_) || groups.get(trial.group) is Some(_) {
+      raise InvalidAnswer("\{at}: repeated trial ID or source group")
+    }
+    if !entries.is_empty() && trial.mode != entries[0].trial.mode {
+      raise InvalidAnswer("\{at}: all trials must use the same mode")
+    }
+    if !entries.is_empty() &&
+      trial.prompt_hashes != entries[0].trial.prompt_hashes {
+      raise InvalidAnswer(
+        "\{at}: all trials must use the same A and B prompt versions",
+      )
+    }
+    ids[trial.id] = true
+    groups[trial.group] = true
+    let first = resolve_batch_path(set_path, first)
+    let second = resolve_batch_path(set_path, second)
+    for path in [first, second] {
+      if answer_paths.get(path) is Some(_) {
+        raise InvalidAnswer("\{at}: answer paths must be unique across slots")
+      }
+      answer_paths[path] = true
+    }
+    entries.push({ trial, first, second, })
+  }
+  if entries.is_empty() {
+    raise InvalidAnswer("blind set must contain at least one planned trial")
+  }
+  let freeze = Json::object({
+    "schema_version": Json::number(1.0),
+    "aggregation_rule": Json::string("coverage-and-complete-pairs-v1"),
+    "set_sha256": Json::string(plans.sha256),
+    "trials": Json::array(entries.map(fn(entry) { entry.trial.freeze })),
+  }).stringify()
+  { entries, mode: entries[0].trial.mode, freeze, }
+}
+
+///|
+priv struct BlindCoverage {
+  mut trials : Int32
+  mut keys : Int32
+  mut correct : Int32
+}
+
+///|
+fn BlindCoverage::add(
+  self : BlindCoverage,
+  keys : Int32,
+  correct : Int32?,
+) -> Unit {
+  if correct is Some(value) {
+    self.trials += 1
+    self.keys += keys
+    self.correct += value
+  }
+}
+
+///|
+fn BlindCoverage::as_json(self : BlindCoverage) -> Json {
+  Json::object({
+    "valid_trials": Json::number(self.trials.to_double()),
+    "valid_reference_keys": Json::number(self.keys.to_double()),
+    "correct_keys": Json::number(self.correct.to_double()),
+  })
+}
+
+///|
+fn score_blind_cohort(
+  cohort : BlindCohort,
+  freeze_path : String,
+  replay : String?,
+) -> (String, Bool) raise AnswerError {
+  let freeze = read_saved_file(freeze_path, "blind set freeze")
+  if freeze.content.trim_end().to_owned() != cohort.freeze {
+    raise InvalidAnswer(
+      "blind set freeze does not match the planned trials, inputs or rules",
+    )
+  }
+  let first : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
+  let second : BlindCoverage = { trials: 0, keys: 0, correct: 0, }
+  let mut planned_keys = 0
+  let mut paired_trials = 0
+  let mut paired_keys = 0
+  let mut paired_a = 0
+  let mut paired_b = 0
+  let reports : Array[Json] = []
+  for entry in cohort.entries {
+    let (a, a_correct) = blind_slot(entry.trial, entry.first)
+    let (b, b_correct) = blind_slot(entry.trial, entry.second)
+    let keys = entry.trial.reference.length()
+    planned_keys += keys
+    first.add(keys, a_correct)
+    second.add(keys, b_correct)
+    let (status, delta) = match (a_correct, b_correct) {
+      (Some(a), Some(b)) => {
+        paired_trials += 1
+        paired_keys += keys
+        paired_a += a
+        paired_b += b
+        ("complete", Json::number((b - a).to_double()))
+      }
+      _ => ("incomplete", Json::null())
+    }
+    reports.push(
+      Json::object({
+        "trial_id": Json::string(entry.trial.id),
+        "source_group_id": Json::string(entry.trial.group),
+        "status": Json::string(status),
+        "reference_keys": Json::number(keys.to_double()),
+        "a": a,
+        "b": b,
+        "delta_correct": delta,
+      }),
+    )
+  }
+  let planned = cohort.entries.length()
+  let complete = paired_trials == planned
+  let delta = if paired_trials > 0 {
+    Json::number((paired_b - paired_a).to_double())
+  } else {
+    Json::null()
+  }
+  let report = Json::object({
+    "schema_version": Json::number(1.0),
+    "mode": Json::string(cohort.mode),
+    "freeze_sha256": Json::string(freeze.sha256),
+    "planned": Json::number(planned.to_double()),
+    "complete": Json::number(paired_trials.to_double()),
+    "incomplete": Json::number((planned - paired_trials).to_double()),
+    "planned_reference_keys": Json::number(planned_keys.to_double()),
+    "a": first.as_json(),
+    "b": second.as_json(),
+    "paired": Json::object({
+      "trials": Json::number(paired_trials.to_double()),
+      "reference_keys": Json::number(paired_keys.to_double()),
+      "a_correct_keys": Json::number(paired_a.to_double()),
+      "b_correct_keys": Json::number(paired_b.to_double()),
+      "delta_correct": delta,
+    }),
+    "overall_delta_correct": if complete {
+      delta
+    } else {
+      Json::null()
+    },
+    "trials": Json::array(reports),
+  }).stringify()
+  verify_blind_replay(report, replay)
+  (report, complete)
+}

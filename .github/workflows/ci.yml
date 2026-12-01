@@ -165,3 +165,43 @@ jobs:
           test ! -s "$RUNNER_TEMP/mixed.stdout"
           grep -Fx 'batch TSV line 2 trial trial-001 candidate_a_format: expected tsv or json' "$RUNNER_TEMP/mixed.stderr"
           grep -Fx 'batch TSV line 3 trial trial-002 candidate_a: answer JSON record 1: value must be a number or null' "$RUNNER_TEMP/mixed.stderr"
+          set_dir="$RUNNER_TEMP/blind-set/fixtures"
+          mkdir -p "$set_dir"
+          cp -R fixtures/blind fixtures/blind-set "$set_dir/"
+          find "$set_dir" -name 'response-*.json' -type f -delete
+          cohort="$set_dir/blind-set"
+          cohort_args=("$cohort/splits.tsv" "$cohort/set.tsv")
+          moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/freeze.json"
+          diff -u "$cohort/freeze.expected.json" "$cohort/freeze.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/all-missing.json" || status=$?
+          test "$status" -eq 2
+          grep -qF '"planned":3,"complete":0,"incomplete":3,"planned_reference_keys":7' "$cohort/all-missing.json"
+          grep -qF '"paired":{"trials":0,"reference_keys":0,"a_correct_keys":0,"b_correct_keys":0,"delta_correct":null}' "$cohort/all-missing.json"
+          cp fixtures/blind/response-*.json "$set_dir/blind/"
+          cp fixtures/blind-set/trial-006/response-a.json "$cohort/trial-006/"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/report.json" || status=$?
+          test "$status" -eq 2
+          diff -u "$cohort/score.expected.json" "$cohort/report.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --replay-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/replay.json" || status=$?
+          test "$status" -eq 2
+          diff -u "$cohort/report.json" "$cohort/replay.json"
+          cp "$cohort/trial-006/response-a.json" "$set_dir/blind/response-invalid.json"
+          printf '%s\n' '{"schema_version":1,"records":[{"part":"U8","operator":"癸","repeat":"1","value":2.7,"unit":"mm"}]}' > "$cohort/trial-007/missing-a.json"
+          cp "$cohort/trial-007/missing-a.json" "$cohort/trial-007/missing-b.json"
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/complete.json"
+          grep -qF '"planned":3,"complete":3,"incomplete":0,"planned_reference_keys":7' "$cohort/complete.json"
+          grep -qF '"paired":{"trials":3,"reference_keys":7,"a_correct_keys":5,"b_correct_keys":7,"delta_correct":2},"overall_delta_correct":2' "$cohort/complete.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --replay-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/replay.json" 2> "$cohort/error.txt" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/replay.json"
+          grep -Fx 'blind replay does not match the saved report and answer hashes' "$cohort/error.txt"
+          sed -i '$d' "$cohort/set.tsv"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/replay.json" 2> "$cohort/error.txt" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/replay.json"
+          grep -Fx 'blind set freeze does not match the planned trials, inputs or rules' "$cohort/error.txt"

@@ -223,6 +223,21 @@ moon run --frozen --target js cmd/audit -- --replay-blind "$f/splits.tsv" "$f/pl
 
 使用时保管首次冻结的文件和原始 JSON 答卷。重放核对答卷摘要及完整报告。模式由操作者在计划中声明，`simulation` 用于模拟答卷，`model` 用于另行取得的模型答卷。冻结校验范围是当前清单内声明的分组和输入字节。实际盲测还依赖操作者在出题和转录环节隔离核准表，以及记录真实模型与版本。
 
+### 冻结和汇总多个配对试验
+
+用同一份试验划分清单和一张 `plan answer_a answer_b` TSV 入组表。每一行的路径都相对于入组表，可预留尚未生成的答卷路径。试验 ID、声明的来源分组和答卷文件位置在表内分别唯一。整批使用同一模式、同一对提示词版本。下列为人工模拟复跑命令。
+
+```sh
+f=fixtures/blind-set
+moon run --frozen --target js cmd/audit -- --freeze-blind-set "$f/splits.tsv" "$f/set.tsv" > set-freeze.json
+moon run --frozen --target js cmd/audit -- --score-blind-set "$f/splits.tsv" "$f/set.tsv" set-freeze.json > set-report.json
+moon run --frozen --target js cmd/audit -- --replay-blind-set "$f/splits.tsv" "$f/set.tsv" set-freeze.json set-report.json
+```
+
+样例预定 3 项、共 7 个核准键。1 项完整，1 项 B 格式无效，1 项两边均缺答。A 有效覆盖 2 项、6 个键，答对 4 个。B 有效覆盖 1 项、4 个键，答对 4 个。唯一完整配对上 A 为 2/4、B 为 4/4，配对差为 +2 个键。整批差值为 `null`，评分和重放均以状态 2 退出并保留报告。零组完整配对时，配对差值也为 `null`。当全部完整时，整批差值才有数值。
+
+报告始终列出全部预定试验及各自的核准键数。阅读版本得分时同时看 `valid_trials` 和 `valid_reference_keys`。比较两版时看 `paired` 的试验数和键数。重放不匹配或入组表变化时退出 1，不输出评分。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。

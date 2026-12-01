@@ -1,0 +1,4 @@
+plan	answer_a	answer_b
+../blind/plan.tsv	../blind/response-a.json	../blind/response-b.json
+trial-006/plan.tsv	trial-006/response-a.json	../blind/response-invalid.json
+trial-007/plan.tsv	trial-007/missing-a.json	trial-007/missing-b.json

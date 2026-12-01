@@ -1,0 +1,2 @@
+trial_id	source_group_id	mode	source	reference	prompt_a	prompt_b
+trial-007	source-007	simulation	source.txt	reference.tsv	../../blind/prompt-a.txt	../../blind/prompt-b.txt

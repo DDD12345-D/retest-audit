@@ -1,16 +1,19 @@
 ///|
 priv struct BlindTrial {
   id : String
+  group : String
   mode : String
   source : String
   reference : Array[@ledger.Row]
-  freeze : String
+  prompt_hashes : (String, String)
+  freeze : Json
 }
 
 ///|
 fn load_blind_trial(
   splits_path : String,
   plan_path : String,
+  splits : SavedFile,
 ) -> BlindTrial raise AnswerError {
   let plan = read_saved_file(plan_path, "blind plan")
   let lines = plan.content
@@ -37,10 +40,6 @@ fn load_blind_trial(
   }
   if [source_path, reference_path, prompt_a, prompt_b].any(is_absolute_file) {
     raise InvalidAnswer("blind plan input paths must be relative to the plan")
-  }
-  let splits = read_saved_file(splits_path, "split TSV")
-  ignore(@ledger.check_splits(splits.content)) catch {
-    @ledger.InvalidInput(message) => raise InvalidAnswer(message)
   }
   let source_file = resolve_batch_path(plan_path, source_path)
   let reference_file = resolve_batch_path(plan_path, reference_path)
@@ -91,8 +90,25 @@ fn load_blind_trial(
       "prompt_a": Json::string(prompts.0.sha256),
       "prompt_b": Json::string(prompts.1.sha256),
     }),
-  }).stringify()
-  { id, mode, source: source.content, reference: rows, freeze, }
+  })
+  {
+    id,
+    group,
+    mode,
+    source: source.content,
+    reference: rows,
+    prompt_hashes: (prompts.0.sha256, prompts.1.sha256),
+    freeze,
+  }
+}
+
+///|
+fn read_blind_splits(path : String) -> SavedFile raise AnswerError {
+  let splits = read_saved_file(path, "split TSV")
+  ignore(@ledger.check_splits(splits.content)) catch {
+    @ledger.InvalidInput(message) => raise InvalidAnswer(message)
+  }
+  splits
 }
 
 ///|
@@ -122,7 +138,13 @@ fn blind_slot(trial : BlindTrial, path : String) -> (Json, Int32?) {
     Err(message) =>
       (
         Json::object({
-          "status": Json::string("invalid"),
+          "status": Json::string(
+            if file[0] == "ENOENT" {
+              "missing"
+            } else {
+              "invalid"
+            },
+          ),
           "sha256": digest,
           "evaluation": Json::null(),
           "diagnostic": Json::string(message),
@@ -141,7 +163,7 @@ fn score_blind_trial(
   replay? : String,
 ) -> (String, Bool) raise AnswerError {
   let freeze = read_saved_file(freeze_path, "blind freeze")
-  if freeze.content.trim_end().to_owned() != trial.freeze {
+  if freeze.content.trim_end().to_owned() != trial.freeze.stringify() {
     raise InvalidAnswer(
       "blind freeze does not match the trial, inputs or rules",
     )
@@ -163,6 +185,15 @@ fn score_blind_trial(
     "b": b,
     "delta_correct": delta,
   }).stringify()
+  verify_blind_replay(report, replay)
+  (report, status == "complete")
+}
+
+///|
+fn verify_blind_replay(
+  report : String,
+  replay : String?,
+) -> Unit raise AnswerError {
   if replay is Some(path) &&
     read_saved_file(path, "blind report").content.trim_end().to_owned() !=
     report {
@@ -170,5 +201,4 @@ fn score_blind_trial(
       "blind replay does not match the saved report and answer hashes",
     )
   }
-  (report, status == "complete")
 }
