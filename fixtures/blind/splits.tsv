@@ -1,0 +1,2 @@
+trial_id	source_group_id	split	source	reference	candidate
+trial-005	source-005	holdout	source.txt	reference.tsv	pending.json

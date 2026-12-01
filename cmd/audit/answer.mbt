@@ -21,13 +21,14 @@ priv struct SavedAnswer {
 ///|
 extern "js" fn read_file_with_sha256(path : String) -> FixedArray[String] =
   #| (path) => {
+  #|   let hash = "";
   #|   try {
   #|     const bytes = require("node:fs").readFileSync(path);
+  #|     hash = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
   #|     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-  #|     const hash = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
   #|     return ["", text, hash];
   #|   } catch (error) {
-  #|     return [error.code || "READ_ERROR", "", ""];
+  #|     return [error.code || "READ_ERROR", "", hash];
   #|   }
   #| }
 

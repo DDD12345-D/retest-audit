@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "records": [
+    {"part":"T7","operator":"庚","repeat":"1","value":0,"unit":"mm"},
+    {"part":"T7","operator":"庚","repeat":"2","value":0,"unit":"mm"},
+    {"part":"T7","operator":"辛","repeat":"1","value":12,"unit":"mm"},
+    {"part":"T7","operator":"辛","repeat":"2","value":12,"unit":"mm"}
+  ]
+}

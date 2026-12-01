@@ -1,0 +1,5 @@
+part	operator	repeat	value	unit	source_line	source_quote
+T7	庚	1	0	mm	2	0 mm，仪器显示零
+T7	庚	2	未测	mm	3	未测，探头失联
+T7	辛	1	1.2	cm	4	复测 1：1.2 cm
+T7	辛	2	1.8	cm	5	复测 2：1.8 cm

@@ -1,0 +1,1 @@
+逐条转录来源里的零件、检验员、复测次数、读数和原单位。用 schema_version 1 和 records 数组返回 JSON，未测写 null。

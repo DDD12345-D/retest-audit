@@ -199,6 +199,23 @@ moon run --frozen --target js cmd/audit -- --replay-holdout fixtures/splits.tsv 
 
 复核时使用先前保管的封存文件。任一输入字节、规则标识或实测报告出现差异，重放返回错误。封存校验覆盖这份答卷的报告，规则标识由项目维护。该格式当前使用 TSV 计分入口。
 
+## 答卷产生前冻结评测
+
+先准备试验划分清单、评测计划、原文、人工核准表和两版提示词。在收到答卷前运行 `--freeze-blind` 保存冻结文件。计划每次指定一个独立试验，路径相对计划目录。划分清单中预留的候选路径可以暂不存在。冻结文件绑定试验、声明的来源分组、计划、划分、原文、人工核准、两版提示词的字节和规则版本。请把核准表和冻结文件留在评测侧，转录时只提供原文与对应提示词。
+
+下面的 `trial-005` 和两份答卷均为人工模拟，与用于事后回归的 `trial-003` 分开。命令全程离线。
+
+```sh
+f=fixtures/blind
+moon run --frozen --target js cmd/audit -- --freeze-blind "$f/splits.tsv" "$f/plan.tsv" > blind-freeze.json
+moon run --frozen --target js cmd/audit -- --score-blind "$f/splits.tsv" "$f/plan.tsv" blind-freeze.json "$f/response-a.json" "$f/response-b.json" > blind-report.json
+moon run --frozen --target js cmd/audit -- --replay-blind "$f/splits.tsv" "$f/plan.tsv" blind-freeze.json "$f/response-a.json" "$f/response-b.json" blind-report.json
+```
+
+`raw-json-keyed-mm-anova-v1` 直接读取两份版本 1 JSON 答卷，共用上述逐键评分规则。模拟 A 为 2/4，B 为 4/4。若把 B 换成 `response-invalid.json`，仍会输出含四个核准键和 A 得分的报告，B 的诊断及原始字节摘要仍可复核。B 的评分和差值为 `null`，整个试验标为 `incomplete`，退出状态为 2。冻结文件或重放报告不匹配时退出 1，不输出评分。
+
+使用时保管首次冻结的文件和原始 JSON 答卷。重放核对答卷摘要及完整报告。模式由操作者在计划中声明，`simulation` 用于模拟答卷，`model` 用于另行取得的模型答卷。冻结校验范围是当前清单内声明的分组和输入字节。实际盲测还依赖操作者在出题和转录环节隔离核准表，以及记录真实模型与版本。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。

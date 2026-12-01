@@ -50,7 +50,7 @@ fn Finding::as_json(self : Finding) -> Json {
 }
 
 ///|
-fn Evaluation::as_json(self : Evaluation) -> Json {
+pub fn Evaluation::as_json(self : Evaluation) -> Json {
   let interaction = match self.interaction {
     Some((a, b)) =>
       Json::object({

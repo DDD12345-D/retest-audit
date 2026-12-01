@@ -42,6 +42,7 @@ pub struct Evaluation {
   interaction : (Double, Double)?
   report : String
 }
+pub fn Evaluation::as_json(Self) -> @json.Json
 
 pub struct Finding {
   code : String

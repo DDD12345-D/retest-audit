@@ -1,0 +1,174 @@
+///|
+priv struct BlindTrial {
+  id : String
+  mode : String
+  source : String
+  reference : Array[@ledger.Row]
+  freeze : String
+}
+
+///|
+fn load_blind_trial(
+  splits_path : String,
+  plan_path : String,
+) -> BlindTrial raise AnswerError {
+  let plan = read_saved_file(plan_path, "blind plan")
+  let lines = plan.content
+    .split("\n")
+    .map(fn(line) { line.trim(char_set="\r").to_owned() })
+    .filter(fn(line) { line != "" })
+    .collect()
+  let header = "trial_id\tsource_group_id\tmode\tsource\treference\tprompt_a\tprompt_b"
+  guard lines is [actual_header, row] && actual_header == header else {
+    raise InvalidAnswer("blind plan requires its TSV header and one trial row")
+  }
+  let fields = row.split("\t").map(fn(s) { s.to_owned() }).collect()
+  guard fields
+    is [id, group, mode, source_path, reference_path, prompt_a, prompt_b] &&
+    !fields.any(fn(field) {
+      field.is_blank() ||
+      field != field.trim().to_owned() ||
+      field.contains("\r")
+    }) else {
+    raise InvalidAnswer("blind plan trial requires seven nonempty fields")
+  }
+  if mode != "simulation" && mode != "model" {
+    raise InvalidAnswer("blind plan mode must be simulation or model")
+  }
+  if [source_path, reference_path, prompt_a, prompt_b].any(is_absolute_file) {
+    raise InvalidAnswer("blind plan input paths must be relative to the plan")
+  }
+  let splits = read_saved_file(splits_path, "split TSV")
+  ignore(@ledger.check_splits(splits.content)) catch {
+    @ledger.InvalidInput(message) => raise InvalidAnswer(message)
+  }
+  let source_file = resolve_batch_path(plan_path, source_path)
+  let reference_file = resolve_batch_path(plan_path, reference_path)
+  let declared = splits.content
+    .split("\n")
+    .any(fn(line) {
+      match line.trim(char_set="\r").split("\t").collect() {
+        [trial, source_group, split, source, reference, _] =>
+          trial.to_owned() == id &&
+          source_group.to_owned() == group &&
+          split.to_owned() == "holdout" &&
+          resolve_batch_path(splits_path, source.to_owned()) == source_file &&
+          resolve_batch_path(splits_path, reference.to_owned()) ==
+          reference_file
+        _ => false
+      }
+    })
+  if !declared {
+    raise InvalidAnswer(
+      "blind plan does not match a declared holdout trial and source group",
+    )
+  }
+  let source = read_saved_file(source_file, "blind source")
+  let reference = read_saved_file(reference_file, "blind reference")
+  let prompts = (
+    read_saved_file(resolve_batch_path(plan_path, prompt_a), "prompt A"),
+    read_saved_file(resolve_batch_path(plan_path, prompt_b), "prompt B"),
+  )
+  let rows = try {
+    let rows = @ledger.parse_table(reference.content, reference=true)
+    @ledger.validate_reference(source.content, rows)
+    rows
+  } catch {
+    @ledger.InvalidInput(message) => raise InvalidAnswer(message)
+  }
+  let freeze = Json::object({
+    "schema_version": Json::number(1.0),
+    "trial_id": Json::string(id),
+    "source_group_id": Json::string(group),
+    "mode": Json::string(mode),
+    "scoring_rules": Json::string("raw-json-keyed-mm-anova-v1"),
+    "incomplete_rule": Json::string("invalid_slot_unscored_no_pair_delta"),
+    "sha256": Json::object({
+      "plan": Json::string(plan.sha256),
+      "splits": Json::string(splits.sha256),
+      "source": Json::string(source.sha256),
+      "reference": Json::string(reference.sha256),
+      "prompt_a": Json::string(prompts.0.sha256),
+      "prompt_b": Json::string(prompts.1.sha256),
+    }),
+  }).stringify()
+  { id, mode, source: source.content, reference: rows, freeze, }
+}
+
+///|
+fn blind_slot(trial : BlindTrial, path : String) -> (Json, Int32?) {
+  let file = read_file_with_sha256(path)
+  let digest = if file[2] == "" { Json::null() } else { Json::string(file[2]) }
+  let result : Result[@ledger.Evaluation, String] = if file[0] != "" {
+    Err("cannot read raw answer as UTF-8 (\{file[0]})")
+  } else {
+    try {
+      let answer = @ledger.parse_json_answer(file[1])
+      Ok(@ledger.evaluate(trial.source, trial.reference, answer))
+    } catch {
+      @ledger.InvalidInput(message) => Err(message)
+    }
+  }
+  match result {
+    Ok(evaluation) =>
+      (
+        Json::object({
+          "status": Json::string("scored"),
+          "sha256": digest,
+          "evaluation": evaluation.as_json(),
+        }),
+        Some(evaluation.score.correct_keys),
+      )
+    Err(message) =>
+      (
+        Json::object({
+          "status": Json::string("invalid"),
+          "sha256": digest,
+          "evaluation": Json::null(),
+          "diagnostic": Json::string(message),
+        }),
+        None,
+      )
+  }
+}
+
+///|
+fn score_blind_trial(
+  trial : BlindTrial,
+  freeze_path : String,
+  first : String,
+  second : String,
+  replay? : String,
+) -> (String, Bool) raise AnswerError {
+  let freeze = read_saved_file(freeze_path, "blind freeze")
+  if freeze.content.trim_end().to_owned() != trial.freeze {
+    raise InvalidAnswer(
+      "blind freeze does not match the trial, inputs or rules",
+    )
+  }
+  let (a, a_correct) = blind_slot(trial, first)
+  let (b, b_correct) = blind_slot(trial, second)
+  let (status, delta) = match (a_correct, b_correct) {
+    (Some(a), Some(b)) => ("complete", Json::number((b - a).to_double()))
+    _ => ("incomplete", Json::null())
+  }
+  let report = Json::object({
+    "schema_version": Json::number(1.0),
+    "trial_id": Json::string(trial.id),
+    "mode": Json::string(trial.mode),
+    "freeze_sha256": Json::string(freeze.sha256),
+    "status": Json::string(status),
+    "reference_keys": Json::number(trial.reference.length().to_double()),
+    "a": a,
+    "b": b,
+    "delta_correct": delta,
+  }).stringify()
+  if replay is Some(path) &&
+    read_saved_file(path, "blind report").content.trim_end().to_owned() !=
+    report {
+    raise InvalidAnswer(
+      "blind replay does not match the saved report and answer hashes",
+    )
+  }
+  (report, status == "complete")
+}

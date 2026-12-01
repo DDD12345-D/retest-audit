@@ -3,8 +3,38 @@ extern "js" fn report_cli_error(message : String) -> Unit =
   #| (message) => { console.error(message); process.exitCode = 1; }
 
 ///|
+extern "js" fn report_incomplete_blind_trial() -> Unit =
+  #| () => { process.exitCode = 2; }
+
+///|
 fn main raise {
   let args = @env.args()
+  if (args.length() == 5 && args[2] == "--freeze-blind") ||
+    (args.length() == 8 && args[2] == "--score-blind") ||
+    (args.length() == 9 && args[2] == "--replay-blind") {
+    try {
+      let trial = load_blind_trial(args[3], args[4])
+      if args.length() == 5 {
+        println(trial.freeze)
+      } else {
+        let replay = if args.length() == 9 { Some(args[8]) } else { None }
+        let (report, complete) = score_blind_trial(
+          trial,
+          args[5],
+          args[6],
+          args[7],
+          replay?,
+        )
+        println(report)
+        if !complete {
+          report_incomplete_blind_trial()
+        }
+      }
+    } catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
   if (args.length() == 5 && args[2] == "--seal-holdout") ||
     (args.length() == 6 && args[2] == "--replay-holdout") {
     let receipt = if args.length() == 6 { Some(args[5]) } else { None }
@@ -104,7 +134,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json\n       audit --freeze-blind SPLITS.tsv PLAN.tsv\n       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json\n       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json",
     )
   }
   try {

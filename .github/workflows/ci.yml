@@ -128,3 +128,31 @@ jobs:
           fi
           test ! -s "$RUNNER_TEMP/seal.stdout"
           grep -Fx 'holdout seal does not match inputs, rules or score' "$RUNNER_TEMP/seal.stderr"
+          blind=fixtures/blind
+          staged="$RUNNER_TEMP/blind"
+          mkdir "$staged"
+          cp "$blind/"{splits.tsv,plan.tsv,source.txt,reference.tsv,prompt-a.txt,prompt-b.txt} "$staged/"
+          moon run --frozen --target js cmd/audit -- --freeze-blind "$staged/splits.tsv" "$staged/plan.tsv" > "$staged/freeze.json"
+          diff -u "$blind/freeze.expected.json" "$staged/freeze.json"
+          cp "$blind"/response-*.json "$staged/"
+          blind_args=("$staged/splits.tsv" "$staged/plan.tsv" "$staged/freeze.json" "$staged/response-a.json")
+          moon run --frozen --target js cmd/audit -- --score-blind "${blind_args[@]}" "$staged/response-b.json" > "$staged/report.json"
+          diff -u "$blind/score.expected.json" "$staged/report.json"
+          moon run --frozen --target js cmd/audit -- --replay-blind "${blind_args[@]}" "$staged/response-b.json" "$staged/report.json" > "$staged/replay.json"
+          diff -u "$staged/report.json" "$staged/replay.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind "${blind_args[@]}" "$staged/response-invalid.json" > "$staged/incomplete.json" || status=$?
+          test "$status" -eq 2
+          diff -u "$blind/incomplete.expected.json" "$staged/incomplete.json"
+          printf '\n' >> "$staged/response-b.json"
+          status=0
+          moon run --frozen --target js cmd/audit -- --replay-blind "${blind_args[@]}" "$staged/response-b.json" "$staged/report.json" > "$staged/replay.json" 2> "$staged/error.txt" || status=$?
+          test "$status" -eq 1
+          test ! -s "$staged/replay.json"
+          grep -Fx 'blind replay does not match the saved report and answer hashes' "$staged/error.txt"
+          printf '\n' >> "$staged/prompt-b.txt"
+          status=0
+          moon run --frozen --target js cmd/audit -- --score-blind "${blind_args[@]}" "$staged/response-b.json" > "$staged/replay.json" 2> "$staged/error.txt" || status=$?
+          test "$status" -eq 1
+          test ! -s "$staged/replay.json"
+          grep -Fx 'blind freeze does not match the trial, inputs or rules' "$staged/error.txt"
