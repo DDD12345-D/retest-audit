@@ -12,6 +12,7 @@ priv struct SavedFile {
 ///|
 priv struct SavedAnswer {
   receipt : String
+  fields : Map[String, String]
   source : SavedFile
   reference : SavedFile
   normalized : SavedFile
@@ -145,6 +146,7 @@ fn load_saved_answer(manifest : String) -> SavedAnswer raise AnswerError {
   }).stringify()
   {
     receipt,
+    fields,
     source: contents["source"],
     reference: contents["reference"],
     normalized: contents["normalized_answer"],

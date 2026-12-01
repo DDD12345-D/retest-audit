@@ -186,6 +186,19 @@ moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv
 `--frozen`。工作流同时比较双答卷 CLI 的完整输出。首轮 MoonExtract 对照使用
 固定上游引擎源码、临时去除未使用联网依赖的清单和人工回放，独立于本项目的 CI。
 
+## 封存留出答卷并离线重放
+
+有固定的核准表和已保存的答卷时，先在试验划分清单中声明留出记录，再生成封存文件。答卷清单必须与一条留出记录的试验 ID、原文、核准表和计分用答卷路径一致。
+
+```sh
+moon run --frozen --target js cmd/audit -- --seal-holdout fixtures/splits.tsv fixtures/holdout/trial-003/answer.tsv > holdout-seal.json
+moon run --frozen --target js cmd/audit -- --replay-holdout fixtures/splits.tsv fixtures/holdout/trial-003/answer.tsv holdout-seal.json
+```
+
+示例报告 12 条核准记录、12 条候选记录、0 个问题，二者交互均方均为 4 mm²。封存文件记录划分清单、答卷清单、原文、核准表、原始答卷、计分用答卷的 SHA-256，以及评分规则标识与预期报告。当前规则 `tsv-keyed-mm-anova-v1` 按零件、检验员、复测次数对账，数值统一为 mm，以 10⁻⁹ mm 作绝对比较容差。缺测与真零分别处理，平衡完整时才计算交互均方。
+
+复核时使用先前保管的封存文件。任一输入字节、规则标识或实测报告出现差异，重放返回错误。封存校验覆盖这份答卷的报告，规则标识由项目维护。该格式当前使用 TSV 计分入口。
+
 ## 输入与统计范围
 
 - 核准 TSV 列依次为 `part operator repeat value unit source_line`，候选表省略 `source_line`。原文行号从 1 开始，含标题行。表头和列用制表符分隔。键是非空文本，区分大小写，禁止 `/` 与 `|`。原文与核准表由使用者核准，程序检查行号可引用并回显原文。

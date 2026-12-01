@@ -107,3 +107,24 @@ jobs:
           challenge=fixtures/challenge/trial-004
           moon run --frozen --target js cmd/audit -- "$challenge/source.txt" "$challenge/reference.tsv" "$challenge/candidate.tsv" > "$RUNNER_TEMP/challenge.txt"
           diff -u "$challenge/expected.txt" "$RUNNER_TEMP/challenge.txt"
+          holdout=fixtures/holdout/trial-003
+          moon run --frozen --target js cmd/audit -- --seal-holdout fixtures/splits.tsv "$holdout/answer.tsv" > "$RUNNER_TEMP/seal.json"
+          diff -u "$holdout/seal.json" "$RUNNER_TEMP/seal.json"
+          moon run --frozen --target js cmd/audit -- --replay-holdout fixtures/splits.tsv "$holdout/answer.tsv" "$RUNNER_TEMP/seal.json" > "$RUNNER_TEMP/holdout.txt"
+          grep -Fx 'SUMMARY reference=12 candidate=12 issues=0 unit_equivalent=0' "$RUNNER_TEMP/holdout.txt"
+          grep -Fx 'INTERACTION_MS reference=4 candidate=4 unit=mm^2' "$RUNNER_TEMP/holdout.txt"
+          if moon run --frozen --target js cmd/audit -- --seal-holdout fixtures/splits.tsv fixtures/provenance/manual.tsv > "$RUNNER_TEMP/seal.stdout" 2> "$RUNNER_TEMP/seal.stderr"; then
+            echo 'Expected development answer to fail holdout sealing'
+            exit 1
+          fi
+          test ! -s "$RUNNER_TEMP/seal.stdout"
+          grep -Fx 'answer manifest does not match a declared holdout row' "$RUNNER_TEMP/seal.stderr"
+          cp -R fixtures "$RUNNER_TEMP/edited-fixtures"
+          edited="$RUNNER_TEMP/edited-fixtures"
+          printf '\n' >> "$edited/holdout/trial-003/candidate.tsv"
+          if moon run --frozen --target js cmd/audit -- --replay-holdout "$edited/splits.tsv" "$edited/holdout/trial-003/answer.tsv" "$RUNNER_TEMP/seal.json" > "$RUNNER_TEMP/seal.stdout" 2> "$RUNNER_TEMP/seal.stderr"; then
+            echo 'Expected modified answer bytes to fail holdout replay'
+            exit 1
+          fi
+          test ! -s "$RUNNER_TEMP/seal.stdout"
+          grep -Fx 'holdout seal does not match inputs, rules or score' "$RUNNER_TEMP/seal.stderr"

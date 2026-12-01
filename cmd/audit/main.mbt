@@ -5,6 +5,14 @@ extern "js" fn report_cli_error(message : String) -> Unit =
 ///|
 fn main raise {
   let args = @env.args()
+  if (args.length() == 5 && args[2] == "--seal-holdout") ||
+    (args.length() == 6 && args[2] == "--replay-holdout") {
+    let receipt = if args.length() == 6 { Some(args[5]) } else { None }
+    println(holdout_seal(args[3], args[4], receipt?)) catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
   if (args.length() == 5 && args[2] == "--check-evidence") ||
     (args.length() == 6 && args[2] == "--show-evidence") {
     try {
@@ -96,7 +104,7 @@ fn main raise {
   }
   if args.length() != 5 && args.length() != 6 {
     abort(
-      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json",
+      "usage: audit SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]\n       audit --json-answer SOURCE.txt REFERENCE.tsv ANSWER.json\n       audit --batch MANIFEST.tsv [--json]\n       audit --check-batch MANIFEST.tsv\n       audit --check-splits SPLITS.tsv\n       audit --check-evidence SOURCE.txt REFERENCE.tsv\n       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY\n       audit --import-answer MANIFEST.tsv\n       audit --replay-answer MANIFEST.tsv RECEIPT.json\n       audit --seal-holdout SPLITS.tsv MANIFEST.tsv\n       audit --replay-holdout SPLITS.tsv MANIFEST.tsv SEAL.json",
     )
   }
   try {
