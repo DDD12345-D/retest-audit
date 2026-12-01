@@ -72,3 +72,27 @@ jobs:
           moon run --frozen --target js cmd/audit -- --import-answer "$manifest" > "$RUNNER_TEMP/corrected.receipt.json"
           moon run --frozen --target js cmd/audit -- --replay-answer "$manifest" "$RUNNER_TEMP/corrected.receipt.json" > "$RUNNER_TEMP/corrected.txt"
           diff -u fixtures/correct.expected.txt "$RUNNER_TEMP/corrected.txt"
+          moon run --frozen --target js cmd/audit -- --check-batch fixtures/batch.tsv
+          if moon run --frozen --target js cmd/audit -- --check-batch fixtures/batch-invalid.tsv > "$RUNNER_TEMP/batch-invalid.stdout" 2> "$RUNNER_TEMP/batch-invalid.txt"; then
+            echo 'Expected invalid batch manifest to fail'
+            exit 1
+          fi
+          test ! -s "$RUNNER_TEMP/batch-invalid.stdout"
+          diff -u fixtures/batch-invalid.expected.txt "$RUNNER_TEMP/batch-invalid.txt"
+          printf 'part\toperator\trepeat\tvalue\tunit\tsource_line\nP\200\tQ\t1\t42\tmm\t1\n' > "$RUNNER_TEMP/invalid-ref.tsv"
+          printf 'part\toperator\trepeat\tvalue\tunit\nP\201\tQ\t1\t42\tmm\n' > "$RUNNER_TEMP/invalid-candidate.tsv"
+          printf 'part\toperator\trepeat\tvalue\tunit\tsource_line\nP\357\277\275\tQ\t1\t42\tmm\t1\n' > "$RUNNER_TEMP/valid-ref.tsv"
+          printf 'part\toperator\trepeat\tvalue\tunit\nP\357\277\275\tQ\t1\t42\tmm\n' > "$RUNNER_TEMP/valid-candidate.tsv"
+          for role in reference candidate_a; do
+            ref="$RUNNER_TEMP/valid-ref.tsv"
+            if [[ "$role" == reference ]]; then ref="$RUNNER_TEMP/invalid-ref.tsv"; fi
+            if moon run --frozen --target js cmd/audit -- fixtures/main.txt "$ref" "$RUNNER_TEMP/invalid-candidate.tsv" > "$RUNNER_TEMP/utf.stdout" 2> "$RUNNER_TEMP/utf.stderr"; then
+              echo 'Expected invalid UTF-8 to fail'
+              exit 1
+            fi
+            test ! -s "$RUNNER_TEMP/utf.stdout"
+            printf 'cannot read %s as UTF-8 (ERR_ENCODING_INVALID_ENCODED_DATA)\n' "$role" > "$RUNNER_TEMP/utf.expected"
+            diff -u "$RUNNER_TEMP/utf.expected" "$RUNNER_TEMP/utf.stderr"
+          done
+          moon run --frozen --target js cmd/audit -- fixtures/main.txt "$RUNNER_TEMP/valid-ref.tsv" "$RUNNER_TEMP/valid-candidate.tsv" > "$RUNNER_TEMP/utf.valid"
+          grep -Fx 'SUMMARY reference=1 candidate=1 issues=0 unit_equivalent=0' "$RUNNER_TEMP/utf.valid"

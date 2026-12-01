@@ -35,3 +35,14 @@ test "batch JSON preserves expected scores and structured evidence" {
   assert_eq(first.findings[0].expected.unwrap().source_line, 8)
   assert_eq(first.findings[0].actual.unwrap().value, Some(15.0))
 }
+
+///|
+test "preflight accumulates multiple manifest lines and independent input problems" {
+  let message = try {
+    ignore(load_batch("fixtures/batch-invalid.tsv"))
+    abort("invalid manifest unexpectedly passed")
+  } catch {
+    BadManifest(message) => message
+  }
+  assert_eq(message + "\n", read_utf8("fixtures/batch-invalid.expected.txt"))
+}

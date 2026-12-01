@@ -1,0 +1,5 @@
+trial_id	source	reference	candidate_a	candidate_b
+trial-001	main.txt	main-reference.tsv	swapped.tsv	correct.tsv
+trial-bad	main.txt	main-reference.tsv
+trial-001	missing-source.txt	main-reference.tsv	missing-answer.tsv	main.txt
+trial-099	incomplete.txt	main-reference.tsv	correct.tsv	correct.tsv

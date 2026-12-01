@@ -112,3 +112,7 @@ test "trial grouping and independent 3 by 2 interaction contrast" {
   assert_eq(checked.score.correct_keys, 12)
   assert_eq(checked.score.correct_true_zero, 1)
 }
+
+///|
+extern "js" fn read_utf8(path : String) -> String =
+  #| (path) => require("node:fs").readFileSync(path, "utf8")

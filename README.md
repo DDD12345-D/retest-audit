@@ -75,6 +75,12 @@ moon run --frozen --target js cmd/audit -- --batch fixtures/batch.tsv
 B 分别为 8/8 和 4/4，总体 **12/12**。逐试验百分比的算术平均会把 A 算成
 37.5%，按核准键加权是 41.67%。[批量预期输出](fixtures/batch.expected.txt)
 
+用 `moon run --frozen --target js cmd/audit -- --check-batch fixtures/batch.tsv`
+预检清单而不评分。它会同时列出清单列数、重复试验 ID、输入读取、表格格式和核准
+行号问题。问题包含清单行号及对应字段。预检失败以状态 1 退出，无评分输出。
+`fixtures/batch-invalid.tsv` 可复现多项错误。同样的预检也用于正式批量评分。
+评分入口严格读取 UTF-8。无效字节会按输入角色报错，合法的 U+FFFD 字符仍可参与对账。
+
 在批量命令末尾加 `--json` 可输出 JSON。当前 `schema_version` 为 1，
 `totals` 包含两版的正确键、核准键、问题数和额外键。每个试验记录
 `fixed_keys`、`regressed_keys` 和两版的 `findings`。明细包含诊断码、

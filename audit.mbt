@@ -203,21 +203,17 @@ fn Finding::line(self : Finding) -> String {
 }
 
 ///|
-pub fn evaluate(
-  source : String,
+fn index_reference(
+  lines : Array[StringView],
   reference : Array[Row],
-  candidate : Array[Row],
-) -> Evaluation raise AuditError {
+) -> Map[String, Row] raise AuditError {
   if reference.is_empty() {
     raise InvalidInput("empty reference")
   }
-  let lines = source.split("\n").collect()
-  let ref_by_key : Map[String, Row] = Map([])
-  let candidates : Map[String, Array[Row]] = Map([])
-  let keys : Array[String] = []
+  let index : Map[String, Row] = Map([])
   for row in reference {
     let key = row.key()
-    if ref_by_key.get(key) is Some(_) {
+    if index.get(key) is Some(_) {
       raise InvalidInput("duplicate reference key: \{key}")
     }
     if row.source_line < 1 ||
@@ -225,9 +221,29 @@ pub fn evaluate(
       lines[row.source_line - 1].trim().to_owned().is_empty() {
       raise InvalidInput("invalid source line for \{key}")
     }
-    ref_by_key[key] = row
-    keys.push(key)
+    index[key] = row
   }
+  index
+}
+
+///|
+pub fn validate_reference(
+  source : String,
+  reference : Array[Row],
+) -> Unit raise AuditError {
+  ignore(index_reference(source.split("\n").collect(), reference))
+}
+
+///|
+pub fn evaluate(
+  source : String,
+  reference : Array[Row],
+  candidate : Array[Row],
+) -> Evaluation raise AuditError {
+  let lines = source.split("\n").collect()
+  let ref_by_key = index_reference(lines, reference)
+  let candidates : Map[String, Array[Row]] = Map([])
+  let keys = reference.map(fn(row) { row.key() })
   for row in candidate {
     let key = row.key()
     match candidates.get(key) {

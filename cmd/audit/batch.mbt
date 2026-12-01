@@ -8,38 +8,107 @@ extern "js" fn resolve_batch_path(manifest : String, file : String) -> String =
   #| (manifest, file) => require("node:path").resolve(require("node:path").dirname(manifest), file)
 
 ///|
-fn load_batch(manifest : String) -> Array[@ledger.Trial] raise {
-  let lines = read_utf8(manifest).split("\n").collect()
-  let header = "trial_id\tsource\treference\tcandidate_a\tcandidate_b"
-  if lines.is_empty() || lines[0].trim_end().to_owned() != header {
-    raise BadManifest("unexpected batch TSV header")
+fn batch_input(
+  manifest : String,
+  file : String,
+  label : String,
+  errors : Array[String],
+) -> String? {
+  let result = read_file_with_sha256(resolve_batch_path(manifest, file))
+  if result[0] == "" {
+    Some(result[1])
+  } else {
+    errors.push("\{label}: cannot read UTF-8 input (\{result[0]})")
+    None
+  }
+}
+
+///|
+fn batch_table(
+  content : String?,
+  label : String,
+  reference : Bool,
+  errors : Array[String],
+) -> Array[@ledger.Row]? {
+  guard content is Some(text) else { return None }
+  Some(@ledger.parse_table(text, reference~)) catch {
+    @ledger.InvalidInput(message) => {
+      errors.push("\{label}: \{message}")
+      None
+    }
+  }
+}
+
+///|
+fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
+  let file = read_file_with_sha256(manifest)
+  if file[0] != "" {
+    raise BadManifest("cannot read batch TSV (\{file[0]})")
+  }
+  let lines = file[1].split("\n").collect()
+  if lines.is_empty() ||
+    lines[0].trim(char_set="\r").to_owned() !=
+    "trial_id\tsource\treference\tcandidate_a\tcandidate_b" {
+    raise BadManifest("batch TSV line 1: unexpected header")
   }
   let trials : Array[@ledger.Trial] = []
+  let errors : Array[String] = []
+  let ids : Map[String, Int32] = Map([])
   for i in 1..<lines.length() {
     let line = lines[i].trim(char_set="\r").to_owned()
     if line == "" {
       continue
     }
     let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
+    let at = "batch TSV line \{i + 1}"
     if fields.length() != 5 || fields.any(fn(f) { f.is_blank() }) {
-      raise BadManifest(
-        "batch TSV line \{i + 1}: expected five nonempty columns",
+      errors.push("\{at}: expected five nonempty columns")
+      continue
+    }
+    let id = fields[0]
+    if ids.get(id) is Some(first_line) {
+      errors.push(
+        "\{at} trial \{id}: repeated ID (first at line \{first_line})",
       )
+    } else {
+      ids[id] = i + 1
     }
-    let text = fn(column : Int32) {
-      read_utf8(resolve_batch_path(manifest, fields[column]))
+    let label = "\{at} trial \{id}"
+    let source = batch_input(manifest, fields[1], label + " source", errors)
+    let reference = batch_table(
+      batch_input(manifest, fields[2], label + " reference", errors),
+      label + " reference",
+      true,
+      errors,
+    )
+    let first = batch_table(
+      batch_input(manifest, fields[3], label + " candidate_a", errors),
+      label + " candidate_a",
+      false,
+      errors,
+    )
+    let second = batch_table(
+      batch_input(manifest, fields[4], label + " candidate_b", errors),
+      label + " candidate_b",
+      false,
+      errors,
+    )
+    if (source, reference) is (Some(src), Some(ref_rows)) {
+      @ledger.validate_reference(src, ref_rows) catch {
+        @ledger.InvalidInput(message) =>
+          errors.push("\{label} reference: \{message}")
+      }
     }
-    let trial = @ledger.Trial::{
-      id: fields[0],
-      source: text(1),
-      reference: @ledger.parse_table(text(2), reference=true),
-      first: @ledger.parse_table(text(3), reference=false),
-      second: @ledger.parse_table(text(4), reference=false),
-    } catch {
-      @ledger.InvalidInput(message) =>
-        raise BadManifest("trial \{fields[0]}: \{message}")
+    if (source, reference, first, second)
+      is (Some(source), Some(reference), Some(first), Some(second)) {
+      trials.push({ id, source, reference, first, second, })
     }
-    trials.push(trial)
+  }
+  if !errors.is_empty() {
+    raise BadManifest(errors.join("\n"))
+  }
+  if trials.is_empty() {
+    raise BadManifest("batch TSV contains no trials")
   }
   trials
 }

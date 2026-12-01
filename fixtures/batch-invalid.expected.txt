@@ -1,0 +1,6 @@
+batch TSV line 3: expected five nonempty columns
+batch TSV line 4 trial trial-001: repeated ID (first at line 2)
+batch TSV line 4 trial trial-001 source: cannot read UTF-8 input (ENOENT)
+batch TSV line 4 trial trial-001 candidate_a: cannot read UTF-8 input (ENOENT)
+batch TSV line 4 trial trial-001 candidate_b: unexpected TSV header
+batch TSV line 5 trial trial-099 reference: invalid source line for 2/甲/1

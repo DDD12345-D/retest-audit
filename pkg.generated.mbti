@@ -24,6 +24,8 @@ pub fn parse_json_answer(String) -> Array[Row] raise AuditError
 
 pub fn parse_table(String, reference~ : Bool) -> Array[Row] raise AuditError
 
+pub fn validate_reference(String, Array[Row]) -> Unit raise AuditError
+
 // Errors
 pub suberror AuditError {
   InvalidInput(String)
