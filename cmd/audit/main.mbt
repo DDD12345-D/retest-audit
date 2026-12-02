@@ -36,6 +36,7 @@ fn cli_help() -> String {
     #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv
     #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json [LINK.json]
+    #|       audit --check-blind-links SPLITS.tsv SET.tsv FREEZE.json REPORT.json LINKS.tsv
     #|       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b
     #|       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv
     #|       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json
@@ -66,6 +67,24 @@ fn main {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
       println(blind_usage_report(cohort, args[5], args[6]))
+    } catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
+  if args.length() == 8 && command == "--check-blind-links" {
+    try {
+      let cohort = load_blind_cohort(args[3], args[4])
+      let (coverage, complete) = blind_link_coverage(
+        cohort,
+        args[5],
+        args[6],
+        args[7],
+      )
+      println(coverage)
+      if !complete {
+        report_incomplete_blind_trial()
+      }
     } catch {
       InvalidAnswer(message) => report_cli_error(message)
     }

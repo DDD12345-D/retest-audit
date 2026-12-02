@@ -272,6 +272,20 @@ jobs:
           attempt_files=("$cohort/attempt-request.json" "$cohort/simulated-attempt-meta.tsv" "$cohort/attempt-receipt.json")
           node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" > "$cohort/attempt.json"
           diff -u "$cohort/attempt.expected.json" "$cohort/attempt.json"
+          printf 'link\tusage\trequest\tmetadata\treceipt\nattempt.json\tusage-simulated.tsv\tattempt-request.json\tsimulated-attempt-meta.tsv\tattempt-receipt.json\n' > "$cohort/links.tsv"
+          status=0
+          node "$cli" --check-blind-links "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/links.tsv" > "$cohort/links.json" || status=$?
+          test "$status" -eq 2
+          grep -Fq '"a":{"scored_slots":2,"linked_slots":1,"missing_links":1,"linked_reference_keys":4,"linked_correct_keys":2}' "$cohort/links.json"
+          grep -Fq '"b":{"scored_slots":1,"linked_slots":0,"missing_links":1,"linked_reference_keys":0,"linked_correct_keys":0}' "$cohort/links.json"
+          grep -Fq '"trial_id":"trial-006","variant":"b","score_status":"invalid","link_status":"not_scored"' "$cohort/links.json"
+          sed -n '2p' "$cohort/links.tsv" >> "$cohort/links-duplicate-row.tsv"
+          cat "$cohort/links.tsv" "$cohort/links-duplicate-row.tsv" > "$cohort/links-duplicate.tsv"
+          status=0
+          node "$cli" --check-blind-links "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/links-duplicate.tsv" > "$cohort/links.stdout" 2> "$cohort/links.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/links.stdout"
+          grep -Fx 'attempt links TSV line 3: repeated attempt link for the same scored slot' "$cohort/links.stderr"
           node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" "$cohort/attempt.json" > "$cohort/attempt-replay.json"
           diff -u "$cohort/attempt.json" "$cohort/attempt-replay.json"
           node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" "$cohort/attempt-v1.expected.json" > "$cohort/attempt-v1.json"
