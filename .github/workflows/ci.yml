@@ -261,6 +261,22 @@ jobs:
           cohort_args=("$cohort/splits.tsv" "$cohort/set.tsv")
           moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/freeze.json"
           diff -u "$cohort/freeze.expected.json" "$cohort/freeze.json"
+          node "$cli" --freeze-blind-set "${cohort_args[@]}" --require-empty-slots > "$cohort/empty-slots-freeze.json"
+          diff -u "$cohort/freeze.json" "$cohort/empty-slots-freeze.json"
+          : > "$cohort/trial-007/already-arrived.json"
+          sed 's@missing-b.json@already-arrived.json@' "$cohort/set.tsv" > "$cohort/arrived.tsv"
+          node "$cli" --freeze-blind-set "$cohort/splits.tsv" "$cohort/arrived.tsv" > "$cohort/ordinary-arrived.json"
+          status=0
+          node "$cli" --freeze-blind-set "$cohort/splits.tsv" "$cohort/arrived.tsv" --require-empty-slots > "$cohort/empty-slots.stdout" 2> "$cohort/empty-slots.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/empty-slots.stdout"
+          grep -Fx 'blind freeze trial "trial-007", variant b: planned answer path already exists' "$cohort/empty-slots.stderr"
+          sed 's@missing-b.json@already-arrived.json/answer.json@' "$cohort/set.tsv" > "$cohort/unknown-status.tsv"
+          status=0
+          node "$cli" --freeze-blind-set "$cohort/splits.tsv" "$cohort/unknown-status.tsv" --require-empty-slots > "$cohort/empty-slots.stdout" 2> "$cohort/empty-slots.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/empty-slots.stdout"
+          grep -F 'blind freeze trial "trial-007", variant b: cannot confirm answer path is absent' "$cohort/empty-slots.stderr"
           status=0
           for historical in v1 v2; do
             status=0

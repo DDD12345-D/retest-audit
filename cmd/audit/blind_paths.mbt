@@ -31,3 +31,45 @@ extern "js" fn blind_answer_keys(file : String) -> FixedArray[String] =
   #|   }
   #|   return [...new Set(keys)];
   #| }
+
+///|
+extern "js" fn blind_answer_slot_status(file : String) -> String =
+  #| (file) => {
+  #|   const fs = require("node:fs");
+  #|   const path = require("node:path");
+  #|   let current = file;
+  #|   while (true) {
+  #|     try {
+  #|       fs.lstatSync(current);
+  #|     } catch (error) {
+  #|       const parent = path.dirname(current);
+  #|       if (error.code !== "ENOENT" || parent === current) return error.code || "STAT_ERROR";
+  #|       current = parent;
+  #|       continue;
+  #|     }
+  #|     if (current === file) return "present";
+  #|     // A dangling link or a non-directory ancestor cannot confirm absence.
+  #|     try {
+  #|       return fs.statSync(current).isDirectory() ? "absent" : "ENOTDIR";
+  #|     } catch (error) {
+  #|       return error.code || "STAT_ERROR";
+  #|     }
+  #|   }
+  #| }
+
+///|
+fn require_empty_answer_slot(
+  trial : String,
+  variant : String,
+  path : String,
+) -> Unit raise AnswerError {
+  let status = blind_answer_slot_status(path)
+  if status == "absent" {
+    return
+  }
+  let at = "blind freeze trial \{Json::string(trial).stringify()}, variant \{variant}"
+  if status == "present" {
+    raise InvalidAnswer("\{at}: planned answer path already exists")
+  }
+  raise InvalidAnswer("\{at}: cannot confirm answer path is absent (\{status})")
+}

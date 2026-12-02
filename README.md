@@ -21,7 +21,7 @@ f=fixtures/blind
 run=$(mktemp -d)
 mkdir "$run/empty"
 cp "$f"/{splits.tsv,quick-set.tsv,plan.tsv,source.txt,reference.tsv,prompt-a.txt,prompt-b.txt} "$run/empty/"
-moon run --frozen --target js cmd/audit -- --freeze-blind-set "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" > "$run/freeze.json"
+moon run --frozen --target js cmd/audit -- --freeze-blind-set "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" --require-empty-slots > "$run/freeze.json"
 for variant in a b; do
   moon run --frozen --target js cmd/audit -- --export-blind-request "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" "$run/freeze.json" trial-005 "$variant" > "$run/request-$variant.json"
 done

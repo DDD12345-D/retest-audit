@@ -30,7 +30,7 @@ fn cli_help() -> String {
     #|       audit --freeze-blind SPLITS.tsv PLAN.tsv
     #|       audit --score-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json
     #|       audit --replay-blind SPLITS.tsv PLAN.tsv FREEZE.json A.json B.json REPORT.json
-    #|       audit --freeze-blind-set SPLITS.tsv SET.tsv
+    #|       audit --freeze-blind-set SPLITS.tsv SET.tsv [--require-empty-slots]
     #|       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json
     #|       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
@@ -57,6 +57,9 @@ fn main {
       if args[i].has_prefix("-") &&
         !(command == "--batch" && i == 4 && args[i] == "--json") &&
         !(command == "--check-splits" && i == 4 && args[i] == "--source-bytes") &&
+        !(command == "--freeze-blind-set" &&
+        i == 5 &&
+        args[i] == "--require-empty-slots") &&
         !(command == "--check-blind-links" &&
         i == 8 &&
         args[i] == "--model-declarations") &&
@@ -166,15 +169,24 @@ fn main {
     }
     return
   }
-  if (args.length() == 5 && args[2] == "--freeze-blind-set") ||
+  let freeze_set = command == "--freeze-blind-set" &&
+    (
+      args.length() == 5 ||
+      (args.length() == 6 && args[5] == "--require-empty-slots")
+    )
+  if freeze_set ||
     (args.length() == 6 && args[2] == "--score-blind-set") ||
     (
       args.length() == 7 &&
       (args[2] == "--replay-blind-set" || args[2] == "--diff-blind-set")
     ) {
     try {
-      let cohort = load_blind_cohort(args[3], args[4])
-      if args.length() == 5 {
+      let cohort = load_blind_cohort(
+        args[3],
+        args[4],
+        require_empty=freeze_set && args.length() == 6,
+      )
+      if freeze_set {
         println(cohort.freeze)
       } else {
         let replay = if args.length() == 7 {

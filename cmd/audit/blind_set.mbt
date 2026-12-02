@@ -20,6 +20,7 @@ extern "js" fn sha256_request_line(text : String) -> String =
 fn load_blind_cohort(
   splits_path : String,
   set_path : String,
+  require_empty~ : Bool = false,
 ) -> BlindCohort raise AnswerError {
   let splits = read_blind_splits(splits_path)
   let plans = read_saved_file(set_path, "blind set")
@@ -77,6 +78,10 @@ fn load_blind_cohort(
     groups[trial.group] = true
     let first = resolve_batch_path(set_path, first)
     let second = resolve_batch_path(set_path, second)
+    if require_empty {
+      require_empty_answer_slot(trial.id, "a", first)
+      require_empty_answer_slot(trial.id, "b", second)
+    }
     for path in [first, second] {
       for key in blind_answer_keys(path) {
         if answer_paths.get(key) is Some(_) {
