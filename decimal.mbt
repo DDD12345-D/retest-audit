@@ -126,3 +126,55 @@ fn exceeds_mm_tolerance(a : DecimalReading, b : DecimalReading) -> Bool {
   decimal_sum_sign(a, b.opposite(), minus_tolerance) > 0 ||
   decimal_sum_sign(b, a.opposite(), minus_tolerance) > 0
 }
+
+///|
+fn decimal_interaction_contrast(
+  reading : DecimalReading,
+  same_part : DecimalReading,
+  same_operator : DecimalReading,
+  origin : DecimalReading,
+) -> Double? {
+  let by_exponent : Map[@bigint.BigInt, @bigint.BigInt] = Map([])
+  let zero = @bigint.BigInt::from_int(0)
+  for term in [reading, same_part.opposite(), same_operator.opposite(), origin] {
+    by_exponent[term.exponent] = by_exponent.get(term.exponent).unwrap_or(zero) +
+      term.coefficient
+  }
+  let terms : Array[DecimalReading] = []
+  let mut max_digits = 0
+  for exponent, coefficient in by_exponent {
+    if !coefficient.is_zero() {
+      let term = { coefficient, exponent, }
+      max_digits = max_digits.max(term.digits().length())
+      terms.push(term)
+    }
+  }
+  if terms.is_empty() {
+    return Some(0.0)
+  }
+  terms.sort_by(fn(a, b) { a.exponent.compare(b.exponent) })
+  let scale = terms[0].exponent
+  // Beyond the decimal range of Double, only align when the input's
+  // existing coefficient length already accounts for the scale gap.
+  let limit = @bigint.BigInt::from_int(max_digits) +
+    @bigint.BigInt::from_int(650)
+  if terms[terms.length() - 1].exponent - scale > limit {
+    return None
+  }
+  let ten = @bigint.BigInt::from_int(10)
+  let mut coefficient = zero
+  for term in terms {
+    coefficient += term.coefficient * ten.pow(term.exponent - scale)
+  }
+  if coefficient.is_zero() {
+    return Some(0.0)
+  }
+  let value = @string.parse_double("\{coefficient}e\{scale}") catch {
+    _ => return None
+  }
+  if value.is_finite() && value != 0.0 {
+    Some(value)
+  } else {
+    None
+  }
+}

@@ -54,6 +54,14 @@ fn InteractionIssue::as_json(self : InteractionIssue) -> Json {
       })
     NonfiniteMeanSquare =>
       Json::object({ "code": Json::string("NONFINITE_MEAN_SQUARE") })
+    UnderflowMeanSquare =>
+      Json::object({ "code": Json::string("UNDERFLOW_MEAN_SQUARE") })
+    ContrastOutOfRange(part, operator, repeat) =>
+      Json::object({
+        "code": Json::string("CONTRAST_OUT_OF_RANGE"),
+        "cell": interaction_cell(part, operator),
+        "repeat": Json::string(repeat),
+      })
   }
 }
 

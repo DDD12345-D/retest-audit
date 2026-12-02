@@ -16,37 +16,18 @@ priv enum InteractionIssue {
   MissingCrossing(String, String)
   RepeatSetMismatch(String, String, Row, Array[String], Array[String])
   TooFewRepeats(Row, Int32)
+  ContrastOutOfRange(String, String, String)
+  UnderflowMeanSquare
   NonfiniteMeanSquare
 }
 
 ///|
-fn repeat_ids(cell : Map[String, Double]) -> Array[String] {
+fn repeat_ids(cell : Map[String, DecimalReading]) -> Array[String] {
   let ids : Array[String] = []
   for id, _ in cell {
     ids.push(id)
   }
   ids
-}
-
-///|
-fn interaction_contrast(
-  value : Double,
-  same_part : Double,
-  same_operator : Double,
-  origin : Double,
-) -> Double {
-  // A four-cell contrast removes the additive effects before averaging.
-  // Choose the direction that subtracts the smaller within-axis differences.
-  let op_change = value - same_part
-  let op_baseline = same_operator - origin
-  let part_change = value - same_operator
-  let part_baseline = same_part - origin
-  if op_change.abs().max(op_baseline.abs()) <=
-    part_change.abs().max(part_baseline.abs()) {
-    op_change - op_baseline
-  } else {
-    part_change - part_baseline
-  }
 }
 
 ///|
@@ -59,14 +40,14 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
   let first = ordered[0]
   let part_totals : Map[String, Double] = Map([])
   let operator_totals : Map[String, Double] = Map([])
-  let cells : Map[String, Map[String, Double]] = Map([])
+  let cells : Map[String, Map[String, DecimalReading]] = Map([])
   for row in ordered {
-    guard row.mm is Some(mm) else { return Err(Unmeasured(row)) }
+    guard row.exact_mm is Some(mm) else { return Err(Unmeasured(row)) }
     let key = "\{row.part}|\{row.operator}"
     let cell = match cells.get(key) {
       Some(cell) => cell
       None => {
-        let cell : Map[String, Double] = Map([])
+        let cell : Map[String, DecimalReading] = Map([])
         cells[key] = cell
         cell
       }
@@ -134,12 +115,16 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
       let cell = cells["\{part}|\{operator}"]
       let mut cell_total = 0.0
       for rep, value in cell {
-        cell_total += interaction_contrast(
-          value,
-          part_anchor[rep],
-          operator_anchor[rep],
-          template[rep],
-        )
+        guard decimal_interaction_contrast(
+            value,
+            part_anchor[rep],
+            operator_anchor[rep],
+            template[rep],
+          )
+          is Some(contrast) else {
+          return Err(ContrastOutOfRange(part, operator, rep))
+        }
+        cell_total += contrast
       }
       centered_cells.push((part, operator, cell_total))
     }
@@ -152,15 +137,21 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
   }
   let grand = total / rows.length().to_double()
   let mut sum = 0.0
+  let mut nonzero_residual = false
   for (part, operator, cell_total) in centered_cells {
     let residual = cell_total / repeats.to_double() -
       part_totals[part] / (o * repeats).to_double() -
       operator_totals[operator] / (p * repeats).to_double() +
       grand
     sum += residual * residual
+    if residual != 0.0 {
+      nonzero_residual = true
+    }
   }
   let mean_square = repeats.to_double() * sum / ((p - 1) * (o - 1)).to_double()
-  if mean_square.is_finite() {
+  if mean_square == 0.0 && nonzero_residual {
+    Err(UnderflowMeanSquare)
+  } else if mean_square.is_finite() {
     Ok(mean_square)
   } else {
     Err(NonfiniteMeanSquare)

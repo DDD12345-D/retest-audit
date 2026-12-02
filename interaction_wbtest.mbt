@@ -124,3 +124,52 @@ test "interaction cancels large additive effects before averaging" {
     }
   }
 }
+
+///|
+test "interaction cancels exact large decimal baselines before Double conversion" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  let base = "9007199254740992"
+  for
+    (corner, expected) in [
+      ("9007199254740993", Some(0.5)),
+      ("9007199254740993.0", Some(0.5)),
+      ("9007199254740992", Some(0.0)),
+    ] {
+    let body = Array::makei(8, i => {
+      let part = i / 4
+      let op = i / 2 % 2
+      let reading = if part == 1 && op == 1 { corner } else { base }
+      "\{part}\t\{op}\t\{i % 2 + 1}\t\{reading}\tmm"
+    })
+    for ordered in [body, Array::makei(8, i => body[7 - i])] {
+      let rows = parse_table(
+        header + "\n" + ordered.join("\n"),
+        reference=false,
+      )
+      assert_eq(interaction_ms(rows), expected)
+    }
+  }
+}
+
+///|
+test "interaction reports underflow instead of silently returning zero" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  for
+    (corner, code) in [
+      ("1e-999999999999999999999", "CONTRAST_OUT_OF_RANGE"),
+      ("1e-200", "UNDERFLOW_MEAN_SQUARE"),
+    ] {
+    let body = Array::makei(8, i => {
+      let p = i / 4
+      let o = i / 2 % 2
+      let value = if p == 1 && o == 1 { corner } else { "0" }
+      "\{p}\t\{o}\t\{i % 2 + 1}\t\{value}\tmm"
+    }).join("\n")
+    let rows = parse_table(header + "\n" + body, reference=false)
+    let diagnostic = match analyze_interaction(rows) {
+      Ok(_) => abort("expected numeric underflow")
+      Err(issue) => issue.as_json().stringify()
+    }
+    assert_true(diagnostic.contains(code))
+  }
+}
