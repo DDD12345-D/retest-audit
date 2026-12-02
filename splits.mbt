@@ -1,14 +1,33 @@
 ///|
 priv struct SplitDeclaration {
+  trial : String
   group : String
   split : String
+  source : String
   line : Int32
 }
 
 ///|
-/// Check declared provenance only. Paths and IDs do not imply common
-/// provenance without a shared source_group_id.
+/// Check declared provenance without opening source documents.
 pub fn check_splits(text : String) -> String raise AuditError {
+  check_split_declarations(text, None)
+}
+
+///|
+/// Also check for byte-identical sources crossing splits. The reader supplies
+/// a raw source SHA-256, or None if the source cannot be read.
+pub fn check_split_sources(
+  text : String,
+  source_sha256 : (String) -> String?,
+) -> String raise AuditError {
+  check_split_declarations(text, Some(source_sha256))
+}
+
+///|
+fn check_split_declarations(
+  text : String,
+  source_sha256 : ((String) -> String?)?,
+) -> String raise AuditError {
   let lines = text
     .strip_prefix("\u{FEFF}")
     .unwrap_or(text[:])
@@ -22,7 +41,7 @@ pub fn check_splits(text : String) -> String raise AuditError {
   }
   let trials : Map[String, SplitDeclaration] = Map([])
   let groups : Map[String, SplitDeclaration] = Map([])
-  let mut rows = 0
+  let rows : Array[SplitDeclaration] = []
   for i in 1..<lines.length() {
     let line = lines[i].trim(char_set="\r").to_owned()
     if line == "" {
@@ -47,7 +66,7 @@ pub fn check_splits(text : String) -> String raise AuditError {
         "split TSV line \{i + 1}: expected development or holdout",
       )
     }
-    let entry = { group, split, line: i + 1, }
+    let entry = { trial, group, split, source: fields[3], line: i + 1, }
     if trials.get(trial) is Some(first) {
       if first.group != group || first.split != split {
         raise InvalidInput(
@@ -66,10 +85,57 @@ pub fn check_splits(text : String) -> String raise AuditError {
     } else {
       groups[group] = entry
     }
-    rows += 1
+    rows.push(entry)
   }
-  if rows == 0 {
+  if rows.is_empty() {
     raise InvalidInput("split TSV must contain at least one row")
   }
-  "SPLITS OK rows=\{rows} trials=\{trials.length()} source_groups=\{groups.length()}"
+  let counts = "rows=\{rows.length()} trials=\{trials.length()} source_groups=\{groups.length()}"
+  match source_sha256 {
+    None => "SPLITS OK \{counts}"
+    Some(read) => {
+      let unique = check_split_source_bytes(rows, read)
+      "SPLITS SOURCE BYTES OK \{counts} unique_sources=\{unique}"
+    }
+  }
+}
+
+///|
+fn SplitDeclaration::location(self : SplitDeclaration) -> String {
+  let trial = Json::string(self.trial).stringify()
+  let group = Json::string(self.group).stringify()
+  "line \{self.line} trial=\{trial} group=\{group} split=\{self.split}"
+}
+
+///|
+fn check_split_source_bytes(
+  rows : Array[SplitDeclaration],
+  read : (String) -> String?,
+) -> Int32 raise AuditError {
+  let known_paths : Map[String, String] = Map([])
+  let known_digests : Map[String, SplitDeclaration] = Map([])
+  for row in rows {
+    let digest = match known_paths.get(row.source) {
+      Some(digest) => digest
+      None => {
+        guard read(row.source) is Some(digest) else {
+          raise InvalidInput(
+            "split TSV \{row.location()}: cannot read source bytes",
+          )
+        }
+        known_paths[row.source] = digest
+        digest
+      }
+    }
+    match known_digests.get(digest) {
+      Some(previous) =>
+        if row.split != previous.split {
+          raise InvalidInput(
+            "identical source bytes cross splits: \{previous.location()}; \{row.location()}",
+          )
+        }
+      None => known_digests[digest] = row
+    }
+  }
+  known_digests.length()
 }

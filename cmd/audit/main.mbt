@@ -20,7 +20,7 @@ fn cli_help() -> String {
     #|       audit --explain-interaction SOURCE.txt REFERENCE.tsv CANDIDATE [--json-answer]
     #|       audit --batch MANIFEST.tsv [--json]
     #|       audit --check-batch MANIFEST.tsv
-    #|       audit --check-splits SPLITS.tsv
+    #|       audit --check-splits SPLITS.tsv [--source-bytes]
     #|       audit --check-evidence SOURCE.txt REFERENCE.tsv
     #|       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY
     #|       audit --import-answer MANIFEST.tsv
@@ -56,6 +56,7 @@ fn main {
     for i in 3..<args.length() {
       if args[i].has_prefix("-") &&
         !(command == "--batch" && i == 4 && args[i] == "--json") &&
+        !(command == "--check-splits" && i == 4 && args[i] == "--source-bytes") &&
         !(command == "--explain-interaction" &&
         i == 6 &&
         args[i] == "--json-answer") {
@@ -301,8 +302,26 @@ fn main {
     }
     return
   }
-  if args.length() == 4 && args[2] == "--check-splits" {
-    println(@ledger.check_splits(read_saved_file(args[3], "split TSV").content)) catch {
+  if command == "--check-splits" &&
+    (args.length() == 4 || (args.length() == 5 && args[4] == "--source-bytes")) {
+    try {
+      let manifest = args[3]
+      let text = read_saved_file(manifest, "split TSV").content
+      let digest = fn(source) {
+        let read = read_file_with_sha256(resolve_batch_path(manifest, source))
+        if read[2] == "" {
+          None
+        } else {
+          Some(read[2])
+        }
+      }
+      let result = if args.length() == 5 {
+        @ledger.check_split_sources(text, digest)
+      } else {
+        @ledger.check_splits(text)
+      }
+      println(result)
+    } catch {
       InvalidAnswer(message) | @ledger.InvalidInput(message) =>
         report_cli_error(message)
       _ => report_cli_error("cannot validate input")
