@@ -13,8 +13,9 @@ priv struct BlindCohort {
 }
 
 ///|
-extern "js" fn sha256_request_line(text : String) -> String =
-  #| (text) => require("node:crypto").createHash("sha256").update(text + "\n", "utf8").digest("hex")
+fn sha256_request_line(text : String) -> String {
+  sha256_utf8(text + "\n")
+}
 
 ///|
 fn load_blind_cohort(

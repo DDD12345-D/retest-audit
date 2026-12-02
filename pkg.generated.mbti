@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn check_split_source_text(String, (String) -> String?) -> String raise AuditError
+
 pub fn check_split_sources(String, (String) -> String?) -> String raise AuditError
 
 pub fn check_splits(String) -> String raise AuditError

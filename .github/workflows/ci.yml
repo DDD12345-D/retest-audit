@@ -126,6 +126,23 @@ jobs:
           test "$status" -eq 1
           test ! -s "$source_check/stdout"
           grep -Fx 'split TSV line 4 trial="T2" group="G2" split=holdout: cannot read source bytes' "$source_check/stderr"
+          printf '\357\273\277synthetic private text\r\n' > "$source_check/b.txt"
+          node "$cli" --check-splits "$source_check/cross.tsv" --source-bytes | grep -Fx 'SPLITS SOURCE BYTES OK rows=3 trials=2 source_groups=2 unique_sources=2'
+          status=0
+          node "$cli" --check-splits "$source_check/cross.tsv" --source-text > "$source_check/stdout" 2> "$source_check/stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$source_check/stdout"
+          grep -Fx 'identical normalized source text crosses splits: line 2 trial="T1" group="G1" split=development; line 4 trial="T2" group="G2" split=holdout' "$source_check/stderr"
+          for distinct_text in 'synthetic private text\r' 'synthetic private text \n' 'Synthetic private text\n' '\357\273\277\357\273\277synthetic private text\n'; do
+            printf '%b' "$distinct_text" > "$source_check/b.txt"
+            node "$cli" --check-splits "$source_check/cross.tsv" --source-text | grep -Fx 'SPLITS SOURCE TEXT OK rows=3 trials=2 source_groups=2 unique_sources=2'
+          done
+          printf '\200' > "$source_check/b.txt"
+          status=0
+          node "$cli" --check-splits "$source_check/cross.tsv" --source-text > "$source_check/stdout" 2> "$source_check/stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$source_check/stdout"
+          grep -Fx 'split TSV line 4 trial="T2" group="G2" split=holdout: cannot read source as UTF-8' "$source_check/stderr"
           if moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits-cross-group.tsv > "$RUNNER_TEMP/split-error.txt" 2>&1; then
             echo 'Expected cross-split declaration to fail'
             exit 1

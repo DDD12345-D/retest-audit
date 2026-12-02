@@ -37,6 +37,10 @@ extern "js" fn is_absolute_file(path : String) -> Bool =
   #| (path) => require("node:path").posix.isAbsolute(path) || require("node:path").win32.isAbsolute(path) || /^[A-Za-z]:/.test(path)
 
 ///|
+extern "js" fn sha256_utf8(text : String) -> String =
+  #| (text) => require("node:crypto").createHash("sha256").update(text, "utf8").digest("hex")
+
+///|
 fn read_saved_file(
   path : String,
   label : String,

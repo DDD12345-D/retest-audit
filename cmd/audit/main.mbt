@@ -20,7 +20,7 @@ fn cli_help() -> String {
     #|       audit --explain-interaction SOURCE.txt REFERENCE.tsv CANDIDATE [--json-answer]
     #|       audit --batch MANIFEST.tsv [--json]
     #|       audit --check-batch MANIFEST.tsv
-    #|       audit --check-splits SPLITS.tsv [--source-bytes]
+    #|       audit --check-splits SPLITS.tsv [--source-bytes | --source-text]
     #|       audit --check-evidence SOURCE.txt REFERENCE.tsv
     #|       audit --show-evidence SOURCE.txt REFERENCE.tsv KEY
     #|       audit --import-answer MANIFEST.tsv
@@ -56,7 +56,9 @@ fn main {
     for i in 3..<args.length() {
       if args[i].has_prefix("-") &&
         !(command == "--batch" && i == 4 && args[i] == "--json") &&
-        !(command == "--check-splits" && i == 4 && args[i] == "--source-bytes") &&
+        !(command == "--check-splits" &&
+        i == 4 &&
+        (args[i] == "--source-bytes" || args[i] == "--source-text")) &&
         !(command == "--freeze-blind-set" &&
         i == 5 &&
         args[i] == "--require-empty-slots") &&
@@ -323,22 +325,46 @@ fn main {
     return
   }
   if command == "--check-splits" &&
-    (args.length() == 4 || (args.length() == 5 && args[4] == "--source-bytes")) {
+    (
+      args.length() == 4 ||
+      (
+        args.length() == 5 &&
+        (args[4] == "--source-bytes" || args[4] == "--source-text")
+      )
+    ) {
     try {
       let manifest = args[3]
       let text = read_saved_file(manifest, "split TSV").content
-      let digest = fn(source) {
-        let read = read_file_with_sha256(resolve_batch_path(manifest, source))
+      let read_source = fn(source) {
+        read_file_with_sha256(resolve_batch_path(manifest, source))
+      }
+      let bytes_digest = fn(source) {
+        let read = read_source(source)
         if read[2] == "" {
           None
         } else {
           Some(read[2])
         }
       }
-      let result = if args.length() == 5 {
-        @ledger.check_split_sources(text, digest)
-      } else {
+      let result = if args.length() == 4 {
         @ledger.check_splits(text)
+      } else if args[4] == "--source-bytes" {
+        @ledger.check_split_sources(text, bytes_digest)
+      } else {
+        @ledger.check_split_source_text(text, fn(source) {
+          let read = read_source(source)
+          if read[0] != "" {
+            None
+          } else {
+            let text = read[1]
+            let normalized = text
+              .strip_prefix("\u{FEFF}")
+              .unwrap_or(text[:])
+              .to_owned()
+              .replace_all(old="\r\n", new="\n")
+            Some(sha256_utf8(normalized))
+          }
+        })
       }
       println(result)
     } catch {

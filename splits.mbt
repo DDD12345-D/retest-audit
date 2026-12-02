@@ -8,6 +8,14 @@ priv struct SplitDeclaration {
 }
 
 ///|
+priv struct SplitSourceCheck {
+  read : (String) -> String?
+  label : String
+  unreadable : String
+  duplicate : String
+}
+
+///|
 /// Check declared provenance without opening source documents.
 pub fn check_splits(text : String) -> String raise AuditError {
   check_split_declarations(text, None)
@@ -20,13 +28,39 @@ pub fn check_split_sources(
   text : String,
   source_sha256 : (String) -> String?,
 ) -> String raise AuditError {
-  check_split_declarations(text, Some(source_sha256))
+  check_split_declarations(
+    text,
+    Some({
+      read: source_sha256,
+      label: "SOURCE BYTES",
+      unreadable: "cannot read source bytes",
+      duplicate: "identical source bytes cross splits",
+    }),
+  )
+}
+
+///|
+/// Check normalized UTF-8 sources across splits. The reader supplies a digest
+/// after removing one leading BOM and replacing CRLF with LF.
+pub fn check_split_source_text(
+  text : String,
+  normalized_sha256 : (String) -> String?,
+) -> String raise AuditError {
+  check_split_declarations(
+    text,
+    Some({
+      read: normalized_sha256,
+      label: "SOURCE TEXT",
+      unreadable: "cannot read source as UTF-8",
+      duplicate: "identical normalized source text crosses splits",
+    }),
+  )
 }
 
 ///|
 fn check_split_declarations(
   text : String,
-  source_sha256 : ((String) -> String?)?,
+  source_check : SplitSourceCheck?,
 ) -> String raise AuditError {
   let lines = text
     .strip_prefix("\u{FEFF}")
@@ -91,11 +125,11 @@ fn check_split_declarations(
     raise InvalidInput("split TSV must contain at least one row")
   }
   let counts = "rows=\{rows.length()} trials=\{trials.length()} source_groups=\{groups.length()}"
-  match source_sha256 {
+  match source_check {
     None => "SPLITS OK \{counts}"
-    Some(read) => {
-      let unique = check_split_source_bytes(rows, read)
-      "SPLITS SOURCE BYTES OK \{counts} unique_sources=\{unique}"
+    Some(check) => {
+      let unique = check_split_source_digests(rows, check)
+      "SPLITS \{check.label} OK \{counts} unique_sources=\{unique}"
     }
   }
 }
@@ -108,9 +142,9 @@ fn SplitDeclaration::location(self : SplitDeclaration) -> String {
 }
 
 ///|
-fn check_split_source_bytes(
+fn check_split_source_digests(
   rows : Array[SplitDeclaration],
-  read : (String) -> String?,
+  check : SplitSourceCheck,
 ) -> Int32 raise AuditError {
   let known_paths : Map[String, String] = Map([])
   let known_digests : Map[String, SplitDeclaration] = Map([])
@@ -118,10 +152,8 @@ fn check_split_source_bytes(
     let digest = match known_paths.get(row.source) {
       Some(digest) => digest
       None => {
-        guard read(row.source) is Some(digest) else {
-          raise InvalidInput(
-            "split TSV \{row.location()}: cannot read source bytes",
-          )
+        guard (check.read)(row.source) is Some(digest) else {
+          raise InvalidInput("split TSV \{row.location()}: \{check.unreadable}")
         }
         known_paths[row.source] = digest
         digest
@@ -131,7 +163,7 @@ fn check_split_source_bytes(
       Some(previous) =>
         if row.split != previous.split {
           raise InvalidInput(
-            "identical source bytes cross splits: \{previous.location()}; \{row.location()}",
+            "\{check.duplicate}: \{previous.location()}; \{row.location()}",
           )
         }
       None => known_digests[digest] = row
