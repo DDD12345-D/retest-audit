@@ -192,10 +192,22 @@ jobs:
           diff -u "$challenge/expected.txt" "$RUNNER_TEMP/challenge.txt"
           holdout=fixtures/holdout/trial-003
           moon run --frozen --target js cmd/audit -- --seal-holdout fixtures/splits.tsv "$holdout/answer.tsv" > "$RUNNER_TEMP/seal.json"
-          diff -u "$holdout/seal.json" "$RUNNER_TEMP/seal.json"
+          grep -qF '"scoring_rules":"tsv-decimal-keyed-mm-anova-v3"' "$RUNNER_TEMP/seal.json"
+          node "$cli" --replay-holdout fixtures/splits.tsv "$holdout/answer.tsv" "$holdout/seal.json" > "$RUNNER_TEMP/holdout-legacy.txt"
           moon run --frozen --target js cmd/audit -- --replay-holdout fixtures/splits.tsv "$holdout/answer.tsv" "$RUNNER_TEMP/seal.json" > "$RUNNER_TEMP/holdout.txt"
+          diff -u "$RUNNER_TEMP/holdout-legacy.txt" "$RUNNER_TEMP/holdout.txt"
           grep -Fx 'SUMMARY reference=12 candidate=12 issues=0 unit_equivalent=0' "$RUNNER_TEMP/holdout.txt"
           grep -Fx 'INTERACTION_MS reference=4 candidate=4 unit=mm^2' "$RUNNER_TEMP/holdout.txt"
+          pressure=fixtures/holdout-decimal
+          node "$cli" --seal-holdout "$pressure/splits.tsv" "$pressure/answer.tsv" > "$RUNNER_TEMP/decimal-seal.json"
+          grep -qF '"scoring_rules":"tsv-decimal-keyed-mm-anova-v3"' "$RUNNER_TEMP/decimal-seal.json"
+          node "$cli" --replay-holdout "$pressure/splits.tsv" "$pressure/answer.tsv" "$RUNNER_TEMP/decimal-seal.json" > "$RUNNER_TEMP/decimal-replay.txt"
+          grep -F 'VALUE_MISMATCH P/A/1 expected=9007199254740992 mm got=9007199254740993 mm' "$RUNNER_TEMP/decimal-replay.txt"
+          status=0
+          node "$cli" --replay-holdout "$pressure/splits.tsv" "$pressure/answer.tsv" "$pressure/legacy-seal.json" > "$RUNNER_TEMP/seal.stdout" 2> "$RUNNER_TEMP/seal.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/seal.stdout"
+          grep -Fx 'legacy holdout score differs under current rules; replay with its historical implementation' "$RUNNER_TEMP/seal.stderr"
           if moon run --frozen --target js cmd/audit -- --seal-holdout fixtures/splits.tsv fixtures/provenance/manual.tsv > "$RUNNER_TEMP/seal.stdout" 2> "$RUNNER_TEMP/seal.stderr"; then
             echo 'Expected development answer to fail holdout sealing'
             exit 1
