@@ -164,21 +164,86 @@ fn UsageCall::as_json(call : UsageCall) -> Json {
 }
 
 ///|
+fn usage_by_variant(calls : Array[UsageCall], variant : String) -> Json {
+  usage_groups(calls.filter(fn(call) { call.variant == variant }))
+}
+
+///|
+fn usage_trial_group(ids : Array[String], calls : Array[UsageCall]) -> Json {
+  Json::object({
+    "trial_ids": Json::array(ids.map(Json::string)),
+    "a": usage_by_variant(calls, "a"),
+    "b": usage_by_variant(calls, "b"),
+  })
+}
+
+///|
+fn add_paired_usage(
+  fields : Map[String, Json],
+  calls : Array[UsageCall],
+  score : VerifiedBlindScore,
+) -> Unit raise AnswerError {
+  let complete : Map[String, Bool] = Map([])
+  let paired : Array[String] = []
+  let unpaired : Array[String] = []
+  for trial in score.trials {
+    guard trial is Object(row) &&
+      row.get("trial_id") is Some(String(id)) &&
+      row.get("status") is Some(String(status)) else {
+      raise InvalidAnswer("cannot interpret the verified blind report")
+    }
+    let is_paired = status == "complete"
+    complete[id] = is_paired
+    if is_paired {
+      paired.push(id)
+    } else {
+      unpaired.push(id)
+    }
+  }
+  let paired_calls : Array[UsageCall] = []
+  let unpaired_calls : Array[UsageCall] = []
+  for call in calls {
+    guard complete.get(call.trial) is Some(is_paired) else {
+      raise InvalidAnswer(
+        "usage trial is missing from the verified blind report",
+      )
+    }
+    if is_paired {
+      paired_calls.push(call)
+    } else {
+      unpaired_calls.push(call)
+    }
+  }
+  fields["score_report_sha256"] = Json::string(score.archive.sha256)
+  fields["paired"] = usage_trial_group(paired, paired_calls)
+  fields["unpaired"] = usage_trial_group(unpaired, unpaired_calls)
+}
+
+///|
 fn blind_usage_report(
   cohort : BlindCohort,
   freeze_path : String,
   usage_path : String,
+  report? : String,
 ) -> String raise AnswerError {
   let freeze = verify_blind_cohort_freeze(cohort, freeze_path)
   let usage = read_saved_file(usage_path, "usage TSV")
   let calls = load_blind_usage(cohort, usage.content)
-  Json::object({
+  let fields : Map[String, Json] = {
     "schema_version": Json::number(1.0),
     "mode": Json::string(cohort.mode),
     "freeze_sha256": Json::string(freeze.sha256),
     "usage_sha256": Json::string(usage.sha256),
-    "a": usage_groups(calls.filter(fn(call) { call.variant == "a" })),
-    "b": usage_groups(calls.filter(fn(call) { call.variant == "b" })),
+    "a": usage_by_variant(calls, "a"),
+    "b": usage_by_variant(calls, "b"),
     "calls": Json::array(calls.map(fn(call) { call.as_json() })),
-  }).stringify()
+  }
+  if report is Some(path) {
+    let score = read_verified_blind_score(cohort, freeze_path, path)
+    if score.freeze_sha256 != Json::string(freeze.sha256) {
+      raise InvalidAnswer("blind freeze changed while checking usage")
+    }
+    add_paired_usage(fields, calls, score)
+  }
+  Json::object(fields).stringify()
 }

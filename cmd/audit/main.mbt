@@ -35,7 +35,7 @@ fn cli_help() -> String {
     #|       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --summarize-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
-    #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv
+    #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv [REPORT.json]
     #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json [LINK.json]
     #|       audit --check-blind-links SPLITS.tsv SET.tsv FREEZE.json REPORT.json LINKS.tsv
     #|       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b
@@ -65,10 +65,10 @@ fn main {
       }
     }
   }
-  if args.length() == 7 && command == "--blind-usage" {
+  if (args.length() == 7 || args.length() == 8) && command == "--blind-usage" {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
-      println(blind_usage_report(cohort, args[5], args[6]))
+      println(blind_usage_report(cohort, args[5], args[6], report?=args.get(7)))
     } catch {
       InvalidAnswer(message) => report_cli_error(message)
     }

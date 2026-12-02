@@ -303,6 +303,15 @@ jobs:
           moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/report.json" || status=$?
           test "$status" -eq 2
           diff -u "$cohort/score.expected.json" "$cohort/report.json"
+          node "$cli" --blind-usage "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/usage-simulated.tsv" "$cohort/report.json" > "$cohort/paired-usage.json"
+          grep -Fq '"paired":{"trial_ids":["trial-005"],"a":{"all":{"calls":3,"input_tokens":{"known_calls":3,"unknown_calls":0,"known_total":"350"},"output_tokens":{"known_calls":2,"unknown_calls":1,"known_total":"24"}}' "$cohort/paired-usage.json"
+          grep -Fq '"unpaired":{"trial_ids":["trial-006","trial-007"],"a":{"all":{"calls":1,"input_tokens":{"known_calls":1,"unknown_calls":0,"known_total":"0"},"output_tokens":{"known_calls":0,"unknown_calls":1,"known_total":null}}' "$cohort/paired-usage.json"
+          sed 's/"planned":3/"planned":2/' "$cohort/report.json" > "$cohort/usage-report-edited.json"
+          status=0
+          node "$cli" --blind-usage "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/usage-simulated.tsv" "$cohort/usage-report-edited.json" > "$cohort/usage.stdout" 2> "$cohort/usage.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/usage.stdout"
+          grep -Fx 'blind replay does not match the saved report and answer hashes' "$cohort/usage.stderr"
           status=0
           node "$cli" --summarize-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/partial.md" || status=$?
           test "$status" -eq 2
