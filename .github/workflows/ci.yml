@@ -273,12 +273,20 @@ jobs:
           test "$status" -eq 2
           grep -qF '"planned":3,"complete":0,"incomplete":3,"planned_reference_keys":7' "$cohort/all-missing.json"
           grep -qF '"paired":{"trials":0,"reference_keys":0,"a_correct_keys":0,"b_correct_keys":0,"delta_correct":null}' "$cohort/all-missing.json"
+          status=0
+          node "$cli" --summarize-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/all-missing.json" > "$cohort/all-missing.md" || status=$?
+          test "$status" -eq 2
+          grep -Fx '没有双侧均有效的试验，共同分母为 0。' "$cohort/all-missing.md"
           cp fixtures/blind/response-*.json "$set_dir/blind/"
           cp fixtures/blind-set/trial-006/response-a.json "$cohort/trial-006/"
           status=0
           moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/report.json" || status=$?
           test "$status" -eq 2
           diff -u "$cohort/score.expected.json" "$cohort/report.json"
+          status=0
+          node "$cli" --summarize-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/partial.md" || status=$?
+          test "$status" -eq 2
+          grep -Fx '双侧均有效 1 项，共同分母 4 键。A 答对 2/4，B 答对 4/4，正确键净差 2。' "$cohort/partial.md"
           node "$cli" --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a > "$cohort/attempt-request.json"
           node "$cli" --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a "$cohort/attempt-request.json" "$cohort/simulated-attempt-meta.tsv" > "$cohort/attempt-receipt.json"
           attempt_args=("${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/usage-simulated.tsv")
@@ -407,6 +415,12 @@ jobs:
           moon run --frozen --target js cmd/audit -- --diff-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/diff-output.json" || status=$?
           test "$status" -eq 2
           diff -u "$blind_diff/diff.expected.json" "$RUNNER_TEMP/diff-output.json"
+          status=0
+          node "$cli" --summarize-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/summary.md" || status=$?
+          test "$status" -eq 2
+          grep -Fx '双侧均有效 2 项，共同分母 4 键。A 答对 2/4，B 答对 2/4，正确键净差 0。' "$RUNNER_TEMP/summary.md"
+          grep -Fx '同一配对子集内，从 A 到 B 修复 2 个核准键，新错 2 个核准键。' "$RUNNER_TEMP/summary.md"
+          grep -Fx '额外键单列，同一配对子集内 A 有 1 个，B 有 1 个。' "$RUNNER_TEMP/summary.md"
           sed 's/"planned":3/"planned":2/' "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/diff-edited.json"
           status=0
           moon run --frozen --target js cmd/audit -- --diff-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-edited.json" > "$RUNNER_TEMP/diff.stdout" 2> "$RUNNER_TEMP/diff.stderr" || status=$?

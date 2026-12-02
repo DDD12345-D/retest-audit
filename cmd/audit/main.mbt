@@ -34,6 +34,7 @@ fn cli_help() -> String {
     #|       audit --score-blind-set SPLITS.tsv SET.tsv FREEZE.json
     #|       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
+    #|       audit --summarize-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv
     #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json [LINK.json]
     #|       audit --check-blind-links SPLITS.tsv SET.tsv FREEZE.json REPORT.json LINKS.tsv
@@ -82,6 +83,19 @@ fn main {
         args[7],
       )
       println(coverage)
+      if !complete {
+        report_incomplete_blind_trial()
+      }
+    } catch {
+      InvalidAnswer(message) => report_cli_error(message)
+    }
+    return
+  }
+  if args.length() == 7 && command == "--summarize-blind-set" {
+    try {
+      let cohort = load_blind_cohort(args[3], args[4])
+      let (summary, complete) = summarize_blind_cohort(cohort, args[5], args[6])
+      println(summary)
       if !complete {
         report_incomplete_blind_trial()
       }
