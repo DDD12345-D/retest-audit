@@ -519,3 +519,44 @@ jobs:
           test "$status" -eq 1
           test ! -s "$RUNNER_TEMP/bom.stdout"
           grep -Fx 'invalid answer JSON or repeated object member' "$RUNNER_TEMP/bom.stderr"
+          printf '%s\n' 'Packaging source and checking consumers from the resulting ZIP'
+          moon package --frozen
+          archive=_build/publish/DDD12345-D-retest-audit-0.1.0.zip
+          test -s "$archive"
+          package_root="$RUNNER_TEMP/retest-package"
+          unpacked="$package_root/retest-audit"
+          reference="$unpacked/docs/命令参考.md"
+          mkdir -p "$unpacked" "$package_root/consumer/cmd/demo"
+          unzip -q "$archive" -d "$unpacked"
+          for packaged in README.md docs/命令参考.md decimal.mbt splits.mbt cmd/audit/blind_summary.mbt cmd/audit/blind_model_declarations.mbt fixtures/blind-set/attempt-v1.expected.json fixtures/blind-set/freeze-v2.expected.json fixtures/blind-weight/set.tsv; do
+            test -s "$unpacked/$packaged"
+          done
+          (
+            cd "$unpacked"
+            moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv > "$package_root/source-example.txt"
+            diff -u fixtures/swapped.expected.txt "$package_root/source-example.txt"
+            moon run --frozen --target js cmd/audit -- --check-splits fixtures/splits.tsv --source-bytes > "$package_root/source-check.txt"
+            grep -Fx 'SPLITS SOURCE BYTES OK rows=8 trials=4 source_groups=4 unique_sources=4' "$package_root/source-check.txt"
+            weighted=fixtures/blind-weight
+            moon run --frozen --target js cmd/audit -- --freeze-blind-set "$weighted/splits.tsv" "$weighted/set.tsv" > "$package_root/archive-freeze.json"
+            moon run --frozen --target js cmd/audit -- --score-blind-set "$weighted/splits.tsv" "$weighted/set.tsv" "$package_root/archive-freeze.json" > "$package_root/archive-score.json"
+            moon run --frozen --target js cmd/audit -- --summarize-blind-set "$weighted/splits.tsv" "$weighted/set.tsv" "$package_root/archive-freeze.json" "$package_root/archive-score.json" > "$package_root/archive-summary.md"
+            grep -Fx '等试验权正确率（2 项）A 为 68.75%，B 为 37.50%。按每项正确键数比较，B 相对 A 胜 1、平 0、负 1。' "$package_root/archive-summary.md"
+          )
+          for file in moon.work consumer/moon.mod consumer/cmd/demo/moon.pkg consumer/cmd/demo/main.mbt; do
+            awk -v marker="// $file" '
+              $0 == marker { capture = 1; next }
+              capture && $0 == "```" { exit }
+              capture { print }
+            ' "$reference" > "$package_root/$file"
+            test -s "$package_root/$file"
+          done
+          printf '%s\n' 'correct=1/1 unit_equivalent=1' 'EVIDENCE P1/Q1/1 | line=1 | P1 Q1 repeat 1: 12 mm' > "$package_root/consumer.expected.txt"
+          (
+            cd "$package_root/consumer"
+            for target in js wasm; do
+              moon check --frozen --deny-warn --target "$target"
+              moon run --frozen --deny-warn --target "$target" cmd/demo > "$package_root/consumer-$target.txt"
+              diff -u "$package_root/consumer.expected.txt" "$package_root/consumer-$target.txt"
+            done
+          )
