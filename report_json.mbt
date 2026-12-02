@@ -22,7 +22,7 @@ fn reading_json(row : Row?) -> Json {
     Some(row) =>
       Json::object({
         "value": row.value
-        .map(fn(value) { Json::number(value) })
+        .map(fn(value) { Json::number(value, repr?=row.reading_repr) })
         .unwrap_or(Json::null()),
         "unit": Json::string(row.unit),
       })

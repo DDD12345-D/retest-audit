@@ -67,6 +67,7 @@ pub struct Row {
   mm : Double?
   source_line : Int32
   source_quote : String?
+  // private fields
 }
 
 pub struct Score {

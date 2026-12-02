@@ -14,7 +14,11 @@ fn required_string(
 /// Read the project's version 1 raw JSON answer without deduplicating or
 /// rewriting records. JSON null denotes an explicitly unmeasured value.
 pub fn parse_json_answer(text : String) -> Array[Row] raise AuditError {
-  let input = @json.parse(text, reject_duplicate_keys=true) catch {
+  let input = @json.parse(
+    text,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
     _ => raise InvalidInput("invalid answer JSON or repeated object member")
   }
   guard input is Object(root) &&
@@ -38,7 +42,7 @@ pub fn parse_json_answer(text : String) -> Array[Row] raise AuditError {
     let repeat = required_string(record, "repeat", location)
     let unit = required_string(record, "unit", location)
     let value = match record.get("value") {
-      Some(Number(v, ..)) => Some(v)
+      Some(Number(v, repr~)) => Some((v, repr.unwrap_or(v.to_string())))
       Some(Null) => None
       _ => raise InvalidInput("\{location}: value must be a number or null")
     }

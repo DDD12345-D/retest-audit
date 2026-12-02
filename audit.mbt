@@ -13,6 +13,8 @@ pub struct Row {
   mm : Double?
   source_line : Int32
   source_quote : String?
+  priv exact_mm : DecimalReading?
+  priv reading_repr : String?
 }
 
 ///|
@@ -25,7 +27,7 @@ fn make_row(
   part : String,
   operator : String,
   repeat : String,
-  value : Double?,
+  reading : (Double, String)?,
   unit : String,
   source_line : Int32,
   location : String,
@@ -40,14 +42,45 @@ fn make_row(
       raise InvalidInput("\{location}: invalid key")
     }
   }
-  let factor = match unit {
-    "mm" => 1.0
-    "cm" => 10.0
-    "um" => 0.001
+  let (factor, scale) = match unit {
+    "mm" => (1.0, 0)
+    "cm" => (10.0, 1)
+    "um" => (0.001, -3)
     _ => raise InvalidInput("\{location}: unsupported length unit")
   }
-  if value is Some(v) && (!v.is_finite() || !(v * factor).is_finite()) {
-    raise InvalidInput("\{location}: nonfinite reading")
+  let value = reading.map(fn(pair) { pair.0 })
+  let (exact_mm, reading_repr) = match reading {
+    None => (None, None)
+    Some((v, lexeme)) => {
+      if !v.is_finite() || !(v * factor).is_finite() {
+        raise InvalidInput("\{location}: nonfinite reading")
+      }
+      let exact = parse_decimal_reading(lexeme) catch {
+        _ => raise InvalidInput("\{location}: invalid decimal reading")
+      }
+      let rendered = Json::number(v).stringify()
+      let displayed = parse_decimal_reading(rendered) catch {
+        _ => raise InvalidInput("\{location}: invalid decimal rendering")
+      }
+      let repr = if decimal_pair_sign(exact, displayed.opposite()) == 0 {
+        None
+      } else {
+        Some(
+          if exact.exponent.is_zero() {
+            exact.coefficient.to_string()
+          } else {
+            "\{exact.coefficient}e\{exact.exponent}"
+          },
+        )
+      }
+      (
+        Some({
+          ..exact,
+          exponent: exact.exponent + @bigint.BigInt::from_int(scale),
+        }),
+        repr,
+      )
+    }
   }
   {
     part,
@@ -58,6 +91,8 @@ fn make_row(
     mm: value.map(fn(v) { v * factor }),
     source_line,
     source_quote: None,
+    exact_mm,
+    reading_repr,
   }
 }
 
@@ -76,7 +111,7 @@ fn parse_row(
     let v = @string.parse_double(fields[3]) catch {
       _ => raise InvalidInput("TSV line \{line}: invalid reading")
     }
-    Some(v)
+    Some((v, fields[3]))
   }
   let source_line = if reference {
     let n = @string.parse_int(fields[5]) catch {
@@ -149,17 +184,17 @@ pub fn parse_table(
 ///|
 fn show_reading(row : Row) -> String {
   match row.value {
-    Some(v) => "\{v} \{row.unit}"
+    Some(v) => "\{row.reading_repr.unwrap_or(v.to_string())} \{row.unit}"
     None => "未测"
   }
 }
 
 ///|
 fn value_difference(expected : Row, actual : Row) -> String? {
-  match (expected.mm, actual.mm) {
-    (Some(a), Some(b)) if (a - b).abs() > 0.000000001 => Some("VALUE_MISMATCH")
+  match (expected.exact_mm, actual.exact_mm) {
+    (Some(a), Some(b)) if exceeds_mm_tolerance(a, b) => Some("VALUE_MISMATCH")
     (Some(_), None) => Some("MISSING_MEASUREMENT")
-    (None, Some(0.0)) => Some("UNMEASURED_AS_ZERO")
+    (None, Some(b)) if b.coefficient.is_zero() => Some("UNMEASURED_AS_ZERO")
     (None, Some(_)) => Some("INVENTED_MEASUREMENT")
     _ => None
   }
@@ -364,12 +399,15 @@ pub fn evaluate(
             issues += 1
           }
           None => {
-            match (row.mm, other.mm) {
+            match (row.exact_mm, other.exact_mm) {
               (None, None) => correct_unmeasured += 1
-              (Some(0.0), Some(0.0)) => correct_true_zero += 1
+              (Some(a), Some(b)) if a.coefficient.is_zero() &&
+                b.coefficient.is_zero() => correct_true_zero += 1
               _ => ()
             }
-            if row.unit != other.unit && row.mm is Some(_) {
+            if row.unit != other.unit &&
+              (row.exact_mm, other.exact_mm) is (Some(a), Some(b)) &&
+              decimal_pair_sign(a, b.opposite()) == 0 {
               describe("UNIT_EQUIVALENT", Some(other))
               equivalents += 1
             }
