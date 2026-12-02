@@ -274,6 +274,18 @@ jobs:
           diff -u "$cohort/attempt.expected.json" "$cohort/attempt.json"
           node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" "$cohort/attempt.json" > "$cohort/attempt-replay.json"
           diff -u "$cohort/attempt.json" "$cohort/attempt-replay.json"
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" "$cohort/attempt-v1.expected.json" > "$cohort/attempt-v1.json"
+          diff -u "$cohort/attempt-v1.expected.json" "$cohort/attempt-v1.json"
+          (cat "$cohort/report.json"; printf '\n') > "$cohort/report-extra-lf.json"
+          status=0
+          node "$cli" --replay-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report-extra-lf.json" > "$cohort/extra-lf-replay.json" || status=$?
+          test "$status" -eq 2
+          diff -u "$cohort/report.json" "$cohort/extra-lf-replay.json"
+          status=0
+          node "$cli" --check-blind-attempt "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report-extra-lf.json" "$cohort/usage-simulated.tsv" sim-a3 "${attempt_files[@]}" "$cohort/attempt.json" > "$cohort/attempt.stdout" 2> "$cohort/attempt.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/attempt.stdout"
+          grep -Fx 'attempt link report does not match the verified artifacts and usage ledger' "$cohort/attempt.stderr"
           sed 's/130/131/' "$cohort/usage-simulated.tsv" > "$cohort/usage-edited.tsv"
           status=0
           node "$cli" --check-blind-attempt "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/usage-edited.tsv" sim-a3 "${attempt_files[@]}" "$cohort/attempt.json" > "$cohort/attempt.stdout" 2> "$cohort/attempt.stderr" || status=$?

@@ -245,18 +245,21 @@ fn score_blind_trial(
     "b": b,
     "delta_correct": delta,
   }).stringify()
-  verify_blind_replay(report, replay)
+  let archived = match replay {
+    Some(path) => Some(read_saved_file(path, "blind report"))
+    None => None
+  }
+  verify_blind_replay(report, archived)
   (report, status == "complete")
 }
 
 ///|
 fn verify_blind_replay(
   report : String,
-  replay : String?,
+  replay : SavedFile?,
 ) -> Unit raise AnswerError {
-  if replay is Some(path) &&
-    read_saved_file(path, "blind report").content.trim_end().to_owned() !=
-    report {
+  if replay is Some(archived) &&
+    archived.content.trim_end().to_owned() != report {
     raise InvalidAnswer(
       "blind replay does not match the saved report and answer hashes",
     )

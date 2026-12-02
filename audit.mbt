@@ -238,31 +238,32 @@ fn evidence_line(
     lines[row.source_line - 1].trim().to_owned().is_empty() {
     raise InvalidInput("invalid source line for \{key}")
   }
-  let text = lines[row.source_line - 1].trim(char_set="\r").to_owned()
+  let text = lines[row.source_line - 1].to_owned()
   if row.source_quote is Some(quote) && !text.contains(quote) {
     raise InvalidInput(
       "source quote not found at line \{row.source_line} for \{key}",
     )
   }
-  text.trim_end().to_owned()
+  text
 }
 
 ///|
 fn index_reference(
-  lines : Array[StringView],
+  source : String,
   reference : Array[Row],
-) -> Map[String, Row] raise AuditError {
+) -> Map[String, (Row, String)] raise AuditError {
   if reference.is_empty() {
     raise InvalidInput("empty reference")
   }
-  let index : Map[String, Row] = Map([])
+  let text = source.replace_all(old="\r\n", new="\n")
+  let lines = text.split("\n").collect()
+  let index : Map[String, (Row, String)] = Map([])
   for row in reference {
     let key = row.key()
     if index.get(key) is Some(_) {
       raise InvalidInput("duplicate reference key: \{key}")
     }
-    ignore(evidence_line(lines, row))
-    index[key] = row
+    index[key] = (row, evidence_line(lines, row))
   }
   index
 }
@@ -272,7 +273,7 @@ pub fn validate_reference(
   source : String,
   reference : Array[Row],
 ) -> Unit raise AuditError {
-  ignore(index_reference(source.split("\n").collect(), reference))
+  ignore(index_reference(source, reference))
 }
 
 ///|
@@ -281,12 +282,10 @@ pub fn show_evidence(
   reference : Array[Row],
   key : String,
 ) -> String raise AuditError {
-  let lines = source.split("\n").collect()
-  let index = index_reference(lines, reference)
-  guard index.get(key) is Some(row) else {
+  let index = index_reference(source, reference)
+  guard index.get(key) is Some((row, text)) else {
     raise InvalidInput("reference key not found: \{key}")
   }
-  let text = evidence_line(lines, row)
   "EVIDENCE \{key} | line=\{row.source_line} | \{text}"
 }
 
@@ -296,8 +295,7 @@ pub fn evaluate(
   reference : Array[Row],
   candidate : Array[Row],
 ) -> Evaluation raise AuditError {
-  let lines = source.split("\n").collect()
-  let ref_by_key = index_reference(lines, reference)
+  let ref_by_key = index_reference(source, reference)
   let candidates : Map[String, Array[Row]] = Map([])
   let keys = reference.map(fn(row) { row.key() })
   for row in candidate {
@@ -322,12 +320,11 @@ pub fn evaluate(
   let mut correct_true_zero = 0
   let bad_keys : Array[String] = []
   for key in keys {
-    let expected = ref_by_key.get(key)
+    let evidence = ref_by_key.get(key)
+    let expected = evidence.map(fn(entry) { entry.0 })
     let actual = candidates.get(key).unwrap_or([])
     let before = issues
-    let source_text = expected.map(fn(row) {
-      lines[row.source_line - 1].trim_end().to_owned()
-    })
+    let source_text = evidence.map(fn(entry) { entry.1 })
     let describe = fn(code : String, value : Row?) {
       findings.push({
         code,

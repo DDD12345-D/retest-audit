@@ -35,7 +35,8 @@ fn check_blind_attempt(
     bound_id == call_id else {
     raise InvalidAnswer("response receipt must name the selected call_id")
   }
-  let (verified, _) = score_blind_cohort(cohort, freeze, Some(report))
+  let archived = read_saved_file(report, "blind report")
+  let (verified, _) = score_blind_cohort(cohort, freeze, Some(archived))
   let scored = @json.parse(verified) catch {
     _ => raise InvalidAnswer("cannot interpret the verified blind report")
   }
@@ -64,19 +65,29 @@ fn check_blind_attempt(
   let attempts = calls.filter(fn(call) {
     call.trial == selected.trial && call.variant == selected.variant
   })
-  let result = Json::object({
+  let link_fields : Map[String, Json] = {
     "schema_version": Json::number(1.0),
     "usage_sha256": Json::string(usage.sha256),
     "selected_call": selected.as_json(),
     "receipt": receipt,
     "slot_attempts": Json::array(attempts.map(fn(call) { call.as_json() })),
-  }).stringify()
-  if replay is Some(path) &&
-    read_saved_file(path, "attempt link report").content.trim_end().to_owned() !=
-    result {
-    raise InvalidAnswer(
-      "attempt link report does not match the verified artifacts and usage ledger",
-    )
+  }
+  let legacy = Json::object(link_fields).stringify()
+  link_fields["schema_version"] = Json::number(2.0)
+  link_fields["score_report_sha256"] = Json::string(archived.sha256)
+  let result = Json::object(link_fields).stringify()
+  if replay is Some(path) {
+    let saved = read_saved_file(path, "attempt link report").content
+      .trim_end()
+      .to_owned()
+    if saved == legacy {
+      return legacy
+    }
+    if saved != result {
+      raise InvalidAnswer(
+        "attempt link report does not match the verified artifacts and usage ledger",
+      )
+    }
   }
   result
 }

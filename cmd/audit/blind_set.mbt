@@ -171,7 +171,7 @@ fn BlindCohort::entry(
 fn score_blind_cohort(
   cohort : BlindCohort,
   freeze_path : String,
-  replay : String?,
+  replay : SavedFile?,
   differences~ : Bool = false,
 ) -> (String, Bool) raise AnswerError {
   if differences && replay is None {

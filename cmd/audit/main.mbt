@@ -135,7 +135,11 @@ fn main {
       if args.length() == 5 {
         println(cohort.freeze)
       } else {
-        let replay = if args.length() == 7 { Some(args[6]) } else { None }
+        let replay = if args.length() == 7 {
+          Some(read_saved_file(args[6], "blind report"))
+        } else {
+          None
+        }
         let (report, complete) = score_blind_cohort(
           cohort,
           args[5],
