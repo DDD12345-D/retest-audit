@@ -35,7 +35,7 @@ fn cli_help() -> String {
     #|       audit --replay-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --diff-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv
-    #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json
+    #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json [LINK.json]
     #|       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b
     #|       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv
     #|       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json
@@ -71,9 +71,11 @@ fn main {
     }
     return
   }
-  if args.length() == 12 && command == "--check-blind-attempt" {
+  if (args.length() == 12 || args.length() == 13) &&
+    command == "--check-blind-attempt" {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
+      let replay = args.get(12)
       println(
         check_blind_attempt(
           cohort,
@@ -84,6 +86,7 @@ fn main {
           args[9],
           args[10],
           args[11],
+          replay,
         ),
       )
     } catch {

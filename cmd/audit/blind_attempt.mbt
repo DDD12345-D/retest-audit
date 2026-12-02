@@ -8,6 +8,7 @@ fn check_blind_attempt(
   request : String,
   metadata : String,
   receipt_path : String,
+  replay : String?,
 ) -> String raise AnswerError {
   let usage = read_saved_file(usage_path, "usage TSV")
   let calls = load_blind_usage(cohort, usage.content)
@@ -63,11 +64,19 @@ fn check_blind_attempt(
   let attempts = calls.filter(fn(call) {
     call.trial == selected.trial && call.variant == selected.variant
   })
-  Json::object({
+  let result = Json::object({
     "schema_version": Json::number(1.0),
     "usage_sha256": Json::string(usage.sha256),
     "selected_call": selected.as_json(),
     "receipt": receipt,
     "slot_attempts": Json::array(attempts.map(fn(call) { call.as_json() })),
   }).stringify()
+  if replay is Some(path) &&
+    read_saved_file(path, "attempt link report").content.trim_end().to_owned() !=
+    result {
+    raise InvalidAnswer(
+      "attempt link report does not match the verified artifacts and usage ledger",
+    )
+  }
+  result
 }
