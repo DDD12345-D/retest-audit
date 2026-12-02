@@ -197,6 +197,11 @@ jobs:
           cp "$blind/"{splits.tsv,plan.tsv,source.txt,reference.tsv,prompt-a.txt,prompt-b.txt} "$staged/"
           moon run --frozen --target js cmd/audit -- --freeze-blind "$staged/splits.tsv" "$staged/plan.tsv" > "$staged/freeze.json"
           diff -u "$blind/freeze.expected.json" "$staged/freeze.json"
+          status=0
+          node "$cli" --score-blind "$blind/splits.tsv" "$blind/plan.tsv" "$blind/freeze-v1.expected.json" "$blind/response-a.json" "$blind/response-b.json" > "$RUNNER_TEMP/v1.stdout" 2> "$RUNNER_TEMP/v1.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/v1.stdout"
+          grep -Fx 'blind freeze uses another scoring rules version; replay with its historical implementation or create a new freeze for current rules' "$RUNNER_TEMP/v1.stderr"
           cp "$blind"/response-*.json "$staged/"
           blind_args=("$staged/splits.tsv" "$staged/plan.tsv" "$staged/freeze.json" "$staged/response-a.json")
           moon run --frozen --target js cmd/audit -- --score-blind "${blind_args[@]}" "$staged/response-b.json" > "$staged/report.json"
@@ -236,6 +241,11 @@ jobs:
           cohort_args=("$cohort/splits.tsv" "$cohort/set.tsv")
           moon run --frozen --target js cmd/audit -- --freeze-blind-set "${cohort_args[@]}" > "$cohort/freeze.json"
           diff -u "$cohort/freeze.expected.json" "$cohort/freeze.json"
+          status=0
+          node "$cli" --score-blind-set "${cohort_args[@]}" "$cohort/freeze-v1.expected.json" > "$RUNNER_TEMP/v1.stdout" 2> "$RUNNER_TEMP/v1.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$RUNNER_TEMP/v1.stdout"
+          grep -Fx 'blind freeze uses another scoring rules version; replay with its historical implementation or create a new freeze for current rules' "$RUNNER_TEMP/v1.stderr"
           node "$cli" --blind-usage "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/usage-simulated.tsv" > "$cohort/usage.json"
           diff -u "$cohort/usage.expected.json" "$cohort/usage.json"
           usage_row_error() {
@@ -316,7 +326,7 @@ jobs:
           node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" > "$cohort/attempt.stdout" 2> "$cohort/attempt.stderr" || status=$?
           test "$status" -eq 1
           test ! -s "$cohort/attempt.stdout"
-          grep -Fx 'response receipt does not match request, response or metadata' "$cohort/attempt.stderr"
+          grep -Fx 'blind replay does not match the saved report and answer hashes' "$cohort/attempt.stderr"
           cp fixtures/blind/response-a.json "$set_dir/blind/"
           for variant in a b; do
             moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-006 "$variant" > "$cohort/request-$variant.json"

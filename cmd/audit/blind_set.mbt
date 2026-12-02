@@ -93,6 +93,7 @@ fn load_blind_cohort(
   let freeze = Json::object({
     "schema_version": Json::number(1.0),
     "aggregation_rule": Json::string("coverage-and-complete-pairs-v1"),
+    "scoring_rules": Json::string(BLIND_SCORING_RULES),
     "answer_contract": blind_answer_contract(),
     "set_sha256": Json::string(plans.sha256),
     "trials": Json::array(entries.map(fn(entry) { entry.trial.freeze })),
@@ -136,6 +137,7 @@ fn verify_blind_cohort_freeze(
 ) -> SavedFile raise AnswerError {
   let freeze = read_saved_file(freeze_path, "blind set freeze")
   if freeze.content.trim_end().to_owned() != cohort.freeze {
+    reject_historical_blind_rules(freeze.content)
     raise InvalidAnswer(
       "blind set freeze does not match the planned trials, inputs or rules",
     )
@@ -253,6 +255,7 @@ fn score_blind_cohort(
     "schema_version": Json::number(1.0),
     "mode": Json::string(cohort.mode),
     "freeze_sha256": Json::string(freeze.sha256),
+    "scoring_rules": Json::string(BLIND_SCORING_RULES),
     "planned": Json::number(planned.to_double()),
     "complete": Json::number(paired_trials.to_double()),
     "incomplete": Json::number((planned - paired_trials).to_double()),

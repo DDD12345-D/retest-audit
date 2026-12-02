@@ -84,7 +84,7 @@ fn load_blind_trial(
     "trial_id": Json::string(id),
     "source_group_id": Json::string(group),
     "mode": Json::string(mode),
-    "scoring_rules": Json::string("raw-json-keyed-mm-anova-v1"),
+    "scoring_rules": Json::string(BLIND_SCORING_RULES),
     "incomplete_rule": Json::string("invalid_slot_unscored_no_pair_delta"),
     "sha256": Json::object({
       "plan": Json::string(plan.sha256),
@@ -220,6 +220,7 @@ fn score_blind_trial(
 ) -> (String, Bool) raise AnswerError {
   let freeze = read_saved_file(freeze_path, "blind freeze")
   if freeze.content.trim_end().to_owned() != trial.freeze.stringify() {
+    reject_historical_blind_rules(freeze.content)
     raise InvalidAnswer(
       "blind freeze does not match the trial, inputs or rules",
     )
@@ -239,6 +240,7 @@ fn score_blind_trial(
     "trial_id": Json::string(trial.id),
     "mode": Json::string(trial.mode),
     "freeze_sha256": Json::string(freeze.sha256),
+    "scoring_rules": Json::string(BLIND_SCORING_RULES),
     "status": Json::string(status),
     "reference_keys": Json::number(trial.reference.length().to_double()),
     "a": a,
@@ -262,6 +264,34 @@ fn verify_blind_replay(
     archived.content.trim_end().to_owned() != report {
     raise InvalidAnswer(
       "blind replay does not match the saved report and answer hashes",
+    )
+  }
+}
+
+///|
+const BLIND_SCORING_RULES = "raw-json-decimal-keyed-mm-anova-v2"
+
+///|
+fn reject_historical_blind_rules(text : String) -> Unit raise AnswerError {
+  let parsed = @json.parse(text, reject_duplicate_keys=true) catch {
+    _ => return
+  }
+  guard parsed is Object(root) else { return }
+  let rule = match root.get("scoring_rules") {
+    Some(String(rule)) => Some(rule)
+    _ =>
+      match root.get("trials") {
+        Some(Array([Object(trial), ..])) =>
+          match trial.get("scoring_rules") {
+            Some(String(rule)) => Some(rule)
+            _ => None
+          }
+        _ => None
+      }
+  }
+  if rule is Some(rule) && rule != BLIND_SCORING_RULES {
+    raise InvalidAnswer(
+      "blind freeze uses another scoring rules version; replay with its historical implementation or create a new freeze for current rules",
     )
   }
 }
