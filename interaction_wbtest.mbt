@@ -97,3 +97,30 @@ test "interaction explanation distinguishes keys, unmeasured readings, crossing 
     ),
   )
 }
+
+///|
+test "interaction cancels large additive effects before averaging" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  for extra in [0, 2] {
+    // For two replicates and four cell means, MS = 2 * contrast² / 4.
+    let expected = (extra * extra).to_double() / 2.0
+    for transpose in [false, true] {
+      let body = Array::makei(8, i => {
+        let p = i / 4
+        let o = i / 2 % 2
+        let part = if transpose { o } else { p }
+        let operator = if transpose { p } else { o }
+        let reading = 4503599627370496.0 * p.to_double() +
+          (o + extra * p * o).to_double()
+        "\{part}\t\{operator}\t\{i % 2 + 1}\t\{reading}\tmm"
+      })
+      for order in [body, Array::makei(8, i => body[7 - i])] {
+        let rows = parse_table(
+          header + "\n" + order.join("\n"),
+          reference=false,
+        )
+        assert_eq(interaction_ms(rows), Some(expected))
+      }
+    }
+  }
+}
