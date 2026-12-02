@@ -23,7 +23,7 @@ pub fn parse_json_answer(text : String) -> Array[Row] raise AuditError {
   }
   guard input is Object(root) &&
     root.length() == 2 &&
-    root.get("schema_version") is Some(Number(1.0, ..)) &&
+    is_raw_answer_version_one(root.get("schema_version")) &&
     root.get("records") is Some(Array(records)) else {
     raise InvalidInput(
       "answer JSON must contain only schema_version 1 and a records array",
@@ -49,4 +49,17 @@ pub fn parse_json_answer(text : String) -> Array[Row] raise AuditError {
     rows.push(make_row(part, operator, repeat, value, unit, 0, location))
   }
   rows
+}
+
+///|
+fn is_raw_answer_version_one(value : Json?) -> Bool {
+  guard value is Some(Number(1.0, repr~)) else { return false }
+  let decimal = parse_decimal_reading(repr.unwrap_or("1")) catch {
+    _ => return false
+  }
+  let one : DecimalReading = {
+    coefficient: @bigint.BigInt::from_int(1),
+    exponent: @bigint.BigInt::from_int(0),
+  }
+  decimal_abs_compare(decimal, one) == 0
 }

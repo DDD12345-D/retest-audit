@@ -32,3 +32,17 @@ test "raw JSON keeps duplicate rows, repeat identifiers and explicit null" {
   assert_eq(rows[0].value, None)
   assert_eq(rows[1].value, Some(0.0))
 }
+
+///|
+test "raw JSON schema version requires exactly one even when Double rounds to one" {
+  let accepted = parse_json_answer("{\"schema_version\":1.00e0,\"records\":[]}")
+  assert_true(accepted.is_empty())
+  let result = Ok(
+    parse_json_answer(
+      "{\"schema_version\":1.000000000000000000001,\"records\":[]}",
+    ),
+  ) catch {
+    InvalidInput(message) => Err(message)
+  }
+  assert_true(result is Err(_))
+}
