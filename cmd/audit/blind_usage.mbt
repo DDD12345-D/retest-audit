@@ -150,6 +150,20 @@ fn usage_groups(calls : Array[UsageCall]) -> Json {
 }
 
 ///|
+fn UsageCall::as_json(call : UsageCall) -> Json {
+  Json::object({
+    "call_id": Json::string(call.id),
+    "trial_id": Json::string(call.trial),
+    "variant": Json::string(call.variant),
+    "status": Json::string(call.status),
+    "retry_of": call.retry_of.map(Json::string).unwrap_or(Json::null()),
+    "input_tokens": usage_token_json(call.input_tokens),
+    "output_tokens": usage_token_json(call.output_tokens),
+    "line": Json::number(call.line.to_double()),
+  })
+}
+
+///|
 fn blind_usage_report(
   cohort : BlindCohort,
   freeze_path : String,
@@ -165,19 +179,6 @@ fn blind_usage_report(
     "usage_sha256": Json::string(usage.sha256),
     "a": usage_groups(calls.filter(fn(call) { call.variant == "a" })),
     "b": usage_groups(calls.filter(fn(call) { call.variant == "b" })),
-    "calls": Json::array(
-      calls.map(fn(call) {
-        Json::object({
-          "call_id": Json::string(call.id),
-          "trial_id": Json::string(call.trial),
-          "variant": Json::string(call.variant),
-          "status": Json::string(call.status),
-          "retry_of": call.retry_of.map(Json::string).unwrap_or(Json::null()),
-          "input_tokens": usage_token_json(call.input_tokens),
-          "output_tokens": usage_token_json(call.output_tokens),
-          "line": Json::number(call.line.to_double()),
-        })
-      }),
-    ),
+    "calls": Json::array(calls.map(fn(call) { call.as_json() })),
   }).stringify()
 }

@@ -7,7 +7,7 @@ fn blind_response_receipt(
   request_path : String,
   metadata_path : String,
   replay : String?,
-) -> String raise AnswerError {
+) -> Json raise AnswerError {
   let freeze = verify_blind_cohort_freeze(cohort, freeze_path)
   let entry = cohort.entry(trial_id)
   let request = read_saved_file(request_path, "blind request")
@@ -25,13 +25,16 @@ fn blind_response_receipt(
     .map(fn(line) { line.trim(char_set="\r").to_owned() })
     .filter(fn(line) { line != "" })
     .collect()
-  guard lines is [header, row] && header == "provider\tmodel\tmodel_version" else {
+  let base = "provider\tmodel\tmodel_version"
+  guard lines is [header, row] &&
+    (header == base || header == base + "\tcall_id") else {
     raise InvalidAnswer(
       "response metadata requires provider, model and model_version",
     )
   }
   let fields = row.split("\t").map(fn(field) { field.to_owned() }).collect()
-  guard fields is [provider, model, version] &&
+  let columns = if header == base { 3 } else { 4 }
+  guard fields.length() == columns &&
     !fields.any(fn(field) {
       field.is_blank() ||
       field != field.trim().to_owned() ||
@@ -49,22 +52,26 @@ fn blind_response_receipt(
   if response[2] == "" {
     raise InvalidAnswer("cannot read planned response bytes (\{response[0]})")
   }
-  let receipt = Json::object({
-    "schema_version": Json::number(1.0),
+  let receipt_fields : Map[String, Json] = {
+    "schema_version": Json::number(columns.to_double() - 2.0),
     "trial_id": Json::string(trial_id),
     "variant": Json::string(variant),
     "mode": Json::string(entry.trial.mode),
-    "provider": Json::string(provider),
-    "model": Json::string(model),
-    "model_version": Json::string(version),
+    "provider": Json::string(fields[0]),
+    "model": Json::string(fields[1]),
+    "model_version": Json::string(fields[2]),
     "freeze_sha256": Json::string(freeze.sha256),
     "request_sha256": Json::string(request.sha256),
     "response_sha256": Json::string(response[2]),
     "metadata_sha256": Json::string(metadata.sha256),
-  }).stringify()
+  }
+  if columns == 4 {
+    receipt_fields["call_id"] = Json::string(fields[3])
+  }
+  let receipt = Json::object(receipt_fields)
   if replay is Some(path) &&
     read_saved_file(path, "response receipt").content.trim_end().to_owned() !=
-    receipt {
+    receipt.stringify() {
     raise InvalidAnswer(
       "response receipt does not match request, response or metadata",
     )

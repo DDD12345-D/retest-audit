@@ -266,6 +266,24 @@ jobs:
           moon run --frozen --target js cmd/audit -- --score-blind-set "${cohort_args[@]}" "$cohort/freeze.json" > "$cohort/report.json" || status=$?
           test "$status" -eq 2
           diff -u "$cohort/score.expected.json" "$cohort/report.json"
+          node "$cli" --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a > "$cohort/attempt-request.json"
+          node "$cli" --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a "$cohort/attempt-request.json" "$cohort/simulated-attempt-meta.tsv" > "$cohort/attempt-receipt.json"
+          attempt_args=("${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/usage-simulated.tsv")
+          attempt_files=("$cohort/attempt-request.json" "$cohort/simulated-attempt-meta.tsv" "$cohort/attempt-receipt.json")
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" > "$cohort/attempt.json"
+          diff -u "$cohort/attempt.expected.json" "$cohort/attempt.json"
+          status=0
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a2 "${attempt_files[@]}" > "$cohort/attempt.stdout" 2> "$cohort/attempt.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/attempt.stdout"
+          grep -Fx 'usage TSV line 3: scored call must be successful' "$cohort/attempt.stderr"
+          printf '\n' >> "$set_dir/blind/response-a.json"
+          status=0
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "${attempt_files[@]}" > "$cohort/attempt.stdout" 2> "$cohort/attempt.stderr" || status=$?
+          test "$status" -eq 1
+          test ! -s "$cohort/attempt.stdout"
+          grep -Fx 'response receipt does not match request, response or metadata' "$cohort/attempt.stderr"
+          cp fixtures/blind/response-a.json "$set_dir/blind/"
           for variant in a b; do
             moon run --frozen --target js cmd/audit -- --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-006 "$variant" > "$cohort/request-$variant.json"
             diff -u "$cohort/request-$variant.expected.json" "$cohort/request-$variant.json"
