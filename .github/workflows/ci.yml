@@ -297,6 +297,7 @@ jobs:
           node "$cli" --summarize-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/all-missing.json" > "$cohort/all-missing.md" || status=$?
           test "$status" -eq 2
           grep -Fx '没有双侧均有效的试验，共同分母为 0。' "$cohort/all-missing.md"
+          grep -Fx '等试验权正确率和试验胜/平/负不可计算。' "$cohort/all-missing.md"
           cp fixtures/blind/response-*.json "$set_dir/blind/"
           cp fixtures/blind-set/trial-006/response-a.json "$cohort/trial-006/"
           status=0
@@ -316,6 +317,7 @@ jobs:
           node "$cli" --summarize-blind-set "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" > "$cohort/partial.md" || status=$?
           test "$status" -eq 2
           grep -Fx '双侧均有效 1 项，共同分母 4 键。A 答对 2/4，B 答对 4/4，正确键净差 2。' "$cohort/partial.md"
+          grep -Fx '等试验权正确率（1 项）A 为 50.00%，B 为 100.00%。按每项正确键数比较，B 相对 A 胜 1、平 0、负 0。' "$cohort/partial.md"
           node "$cli" --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a > "$cohort/attempt-request.json"
           node "$cli" --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a "$cohort/attempt-request.json" "$cohort/simulated-attempt-meta.tsv" > "$cohort/attempt-receipt.json"
           attempt_args=("${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/usage-simulated.tsv")
@@ -448,8 +450,16 @@ jobs:
           node "$cli" --summarize-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/summary.md" || status=$?
           test "$status" -eq 2
           grep -Fx '双侧均有效 2 项，共同分母 4 键。A 答对 2/4，B 答对 2/4，正确键净差 0。' "$RUNNER_TEMP/summary.md"
+          grep -Fx '等试验权正确率（2 项）A 为 50.00%，B 为 50.00%。按每项正确键数比较，B 相对 A 胜 0、平 2、负 0。' "$RUNNER_TEMP/summary.md"
           grep -Fx '同一配对子集内，从 A 到 B 修复 2 个核准键，新错 2 个核准键。' "$RUNNER_TEMP/summary.md"
           grep -Fx '额外键单列，同一配对子集内 A 有 1 个，B 有 1 个。' "$RUNNER_TEMP/summary.md"
+          weighted=fixtures/blind-weight
+          weighted_args=("$weighted/splits.tsv" "$weighted/set.tsv" "$RUNNER_TEMP/weighted-freeze.json")
+          node "$cli" --freeze-blind-set "$weighted/splits.tsv" "$weighted/set.tsv" > "$RUNNER_TEMP/weighted-freeze.json"
+          node "$cli" --score-blind-set "${weighted_args[@]}" > "$RUNNER_TEMP/weighted-score.json"
+          node "$cli" --summarize-blind-set "${weighted_args[@]}" "$RUNNER_TEMP/weighted-score.json" > "$RUNNER_TEMP/weighted-summary.md"
+          grep -Fx '双侧均有效 2 项，共同分母 10 键。A 答对 5/10，B 答对 6/10，正确键净差 1。' "$RUNNER_TEMP/weighted-summary.md"
+          grep -Fx '等试验权正确率（2 项）A 为 68.75%，B 为 37.50%。按每项正确键数比较，B 相对 A 胜 1、平 0、负 1。' "$RUNNER_TEMP/weighted-summary.md"
           sed 's/"planned":3/"planned":2/' "$RUNNER_TEMP/diff-score.json" > "$RUNNER_TEMP/diff-edited.json"
           status=0
           moon run --frozen --target js cmd/audit -- --diff-blind-set "${diff_args[@]}" "$RUNNER_TEMP/diff-edited.json" > "$RUNNER_TEMP/diff.stdout" 2> "$RUNNER_TEMP/diff.stderr" || status=$?

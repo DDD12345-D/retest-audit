@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "records": [
+    {"part":"P1","operator":"Q1","repeat":"1","value":12,"unit":"mm"},
+    {"part":"P1","operator":"Q1","repeat":"2","value":14,"unit":"mm"}
+  ]
+}

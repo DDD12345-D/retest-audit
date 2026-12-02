@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "records": [
+    {"part":"1","operator":"甲","repeat":"1","value":9,"unit":"mm"},
+    {"part":"1","operator":"甲","repeat":"2","value":11,"unit":"mm"},
+    {"part":"1","operator":"乙","repeat":"1","value":11,"unit":"mm"},
+    {"part":"1","operator":"乙","repeat":"2","value":13,"unit":"mm"},
+    {"part":"2","operator":"甲","repeat":"1","value":15,"unit":"mm"},
+    {"part":"2","operator":"甲","repeat":"2","value":17,"unit":"mm"}
+  ]
+}
