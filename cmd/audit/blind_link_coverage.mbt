@@ -6,6 +6,7 @@ priv struct LinkSlot {
   reference_keys : Int32
   correct_keys : Int32
   mut call_id : String?
+  mut declaration : ModelDeclaration?
 }
 
 ///|
@@ -41,6 +42,7 @@ fn link_slots(score : VerifiedBlindScore) -> Array[LinkSlot] raise AnswerError {
         reference_keys: keys.to_int(),
         correct_keys,
         call_id: None,
+        declaration: None,
       })
     }
   }
@@ -116,6 +118,7 @@ fn replay_slot_link(
     ),
   )
   slot.call_id = Some(id)
+  slot.declaration = Some(read_model_declaration(bound_receipt))
   seen_calls[id] = true
 }
 
@@ -151,6 +154,7 @@ fn blind_link_coverage(
   freeze : String,
   report : String,
   manifest : String,
+  model_declarations~ : Bool = false,
 ) -> (String, Bool) raise AnswerError {
   let score = read_verified_blind_score(cohort, freeze, report)
   let slots = link_slots(score)
@@ -177,7 +181,7 @@ fn blind_link_coverage(
         raise InvalidAnswer("attempt links TSV line \{i + 1}: \{message}")
     }
   }
-  let result = Json::object({
+  let fields : Map[String, Json] = {
     "schema_version": Json::number(1.0),
     "freeze_sha256": score.freeze_sha256,
     "score_report_sha256": Json::string(score.archive.sha256),
@@ -205,7 +209,14 @@ fn blind_link_coverage(
         })
       }),
     ),
-  }).stringify()
+  }
+  if model_declarations {
+    fields["model_declarations"] = compare_model_declarations(
+      slots,
+      cohort.mode,
+    )
+  }
+  let result = Json::object(fields).stringify()
   (
     result,
     !slots.any(fn(slot) { slot.status == "scored" && slot.call_id is None }),

@@ -37,7 +37,7 @@ fn cli_help() -> String {
     #|       audit --summarize-blind-set SPLITS.tsv SET.tsv FREEZE.json REPORT.json
     #|       audit --blind-usage SPLITS.tsv SET.tsv FREEZE.json USAGE.tsv [REPORT.json]
     #|       audit --check-blind-attempt SPLITS.tsv SET.tsv FREEZE.json REPORT.json USAGE.tsv CALL_ID REQUEST.json META.tsv RECEIPT.json [LINK.json]
-    #|       audit --check-blind-links SPLITS.tsv SET.tsv FREEZE.json REPORT.json LINKS.tsv
+    #|       audit --check-blind-links SPLITS.tsv SET.tsv FREEZE.json REPORT.json LINKS.tsv [--model-declarations]
     #|       audit --export-blind-request SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b
     #|       audit --record-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv
     #|       audit --verify-blind-response SPLITS.tsv SET.tsv FREEZE.json TRIAL_ID a|b REQUEST.json META.tsv RECEIPT.json
@@ -57,6 +57,9 @@ fn main {
       if args[i].has_prefix("-") &&
         !(command == "--batch" && i == 4 && args[i] == "--json") &&
         !(command == "--check-splits" && i == 4 && args[i] == "--source-bytes") &&
+        !(command == "--check-blind-links" &&
+        i == 8 &&
+        args[i] == "--model-declarations") &&
         !(command == "--explain-interaction" &&
         i == 6 &&
         args[i] == "--json-answer") {
@@ -74,7 +77,11 @@ fn main {
     }
     return
   }
-  if args.length() == 8 && command == "--check-blind-links" {
+  if command == "--check-blind-links" &&
+    (
+      args.length() == 8 ||
+      (args.length() == 9 && args[8] == "--model-declarations")
+    ) {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
       let (coverage, complete) = blind_link_coverage(
@@ -82,6 +89,7 @@ fn main {
         args[5],
         args[6],
         args[7],
+        model_declarations=args.length() == 9,
       )
       println(coverage)
       if !complete {

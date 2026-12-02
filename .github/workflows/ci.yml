@@ -331,6 +331,23 @@ jobs:
           grep -Fq '"a":{"scored_slots":2,"linked_slots":1,"missing_links":1,"linked_reference_keys":4,"linked_correct_keys":2}' "$cohort/links.json"
           grep -Fq '"b":{"scored_slots":1,"linked_slots":0,"missing_links":1,"linked_reference_keys":0,"linked_correct_keys":0}' "$cohort/links.json"
           grep -Fq '"trial_id":"trial-006","variant":"b","score_status":"invalid","link_status":"not_scored"' "$cohort/links.json"
+          status=0
+          node "$cli" --check-blind-links "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/links.tsv" --model-declarations > "$cohort/model-missing.json" || status=$?
+          test "$status" -eq 2
+          grep -Fq '"missing_link":{"trials":1,"shared_reference_keys":4}' "$cohort/model-missing.json"
+          printf 'provider\tmodel\tmodel_version\tcall_id\nmock\tsame-model\tr1\tsim-a3\n' > "$cohort/model-a.tsv"
+          printf 'provider\tmodel\tmodel_version\tcall_id\nmock\tsame-model\tr2\tsim-b1\n' > "$cohort/model-b.tsv"
+          node "$cli" --export-blind-request "${cohort_args[@]}" "$cohort/freeze.json" trial-005 b > "$cohort/request-model-b.json"
+          node "$cli" --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-005 a "$cohort/attempt-request.json" "$cohort/model-a.tsv" > "$cohort/model-a-receipt.json"
+          node "$cli" --record-blind-response "${cohort_args[@]}" "$cohort/freeze.json" trial-005 b "$cohort/request-model-b.json" "$cohort/model-b.tsv" > "$cohort/model-b-receipt.json"
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-a3 "$cohort/attempt-request.json" "$cohort/model-a.tsv" "$cohort/model-a-receipt.json" > "$cohort/model-a-link.json"
+          node "$cli" --check-blind-attempt "${attempt_args[@]}" sim-b1 "$cohort/request-model-b.json" "$cohort/model-b.tsv" "$cohort/model-b-receipt.json" > "$cohort/model-b-link.json"
+          printf 'link\tusage\trequest\tmetadata\treceipt\nmodel-a-link.json\tusage-simulated.tsv\tattempt-request.json\tmodel-a.tsv\tmodel-a-receipt.json\nmodel-b-link.json\tusage-simulated.tsv\trequest-model-b.json\tmodel-b.tsv\tmodel-b-receipt.json\n' > "$cohort/model-links.tsv"
+          status=0
+          node "$cli" --check-blind-links "${cohort_args[@]}" "$cohort/freeze.json" "$cohort/report.json" "$cohort/model-links.tsv" --model-declarations > "$cohort/model-conflict.json" || status=$?
+          test "$status" -eq 2
+          grep -Fq '"known_conflict":{"trials":1,"shared_reference_keys":4}' "$cohort/model-conflict.json"
+          grep -Fq '"conflicting_fields":["model_version"]' "$cohort/model-conflict.json"
           sed -n '2p' "$cohort/links.tsv" >> "$cohort/links-duplicate-row.tsv"
           cat "$cohort/links.tsv" "$cohort/links-duplicate-row.tsv" > "$cohort/links-duplicate.tsv"
           status=0
