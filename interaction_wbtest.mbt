@@ -156,7 +156,7 @@ test "interaction reports underflow instead of silently returning zero" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   for
     (corner, code) in [
-      ("1e-999999999999999999999", "CONTRAST_OUT_OF_RANGE"),
+      ("1e-999999999999999999999", "CELL_TOTAL_OUT_OF_RANGE"),
       ("1e-200", "UNDERFLOW_MEAN_SQUARE"),
     ] {
     let body = Array::makei(8, i => {
@@ -171,5 +171,31 @@ test "interaction reports underflow instead of silently returning zero" {
       Err(issue) => issue.as_json().stringify()
     }
     assert_true(diagnostic.contains(code))
+  }
+}
+
+///|
+test "opposing repeat contrasts are summed exactly before rounding" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  let rows = Array::makei(8, i => {
+    let p = i / 4
+    let o = i / 2 % 2
+    let r = i % 2 + 1
+    let reading = if p * o == 0 {
+      "0"
+    } else if r == 1 {
+      "9007199254740993"
+    } else {
+      "-9007199254740992"
+    }
+    "\{p}\t\{o}\t\{r}\t\{reading}\tmm"
+  })
+  for ordered in [rows, Array::makei(8, i => rows[7 - i])] {
+    assert_eq(
+      interaction_ms(
+        parse_table(header + "\n" + ordered.join("\n"), reference=false),
+      ),
+      Some(0.125),
+    )
   }
 }

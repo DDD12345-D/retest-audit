@@ -17,6 +17,7 @@ priv enum InteractionIssue {
   RepeatSetMismatch(String, String, Row, Array[String], Array[String])
   TooFewRepeats(Row, Int32)
   ContrastOutOfRange(String, String, String)
+  CellTotalOutOfRange(String, String)
   UnderflowMeanSquare
   NonfiniteMeanSquare
 }
@@ -113,18 +114,22 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
     for operator, _ in operator_totals {
       let operator_anchor = cells["\{first.part}|\{operator}"]
       let cell = cells["\{part}|\{operator}"]
-      let mut cell_total = 0.0
+      let contrasts : Array[DecimalReading] = []
       for rep, value in cell {
-        guard decimal_interaction_contrast(
+        guard decimal_sum([
             value,
-            part_anchor[rep],
-            operator_anchor[rep],
+            part_anchor[rep].opposite(),
+            operator_anchor[rep].opposite(),
             template[rep],
-          )
+          ])
           is Some(contrast) else {
           return Err(ContrastOutOfRange(part, operator, rep))
         }
-        cell_total += contrast
+        contrasts.push(contrast)
+      }
+      guard decimal_sum(contrasts).bind(fn(value) { value.to_finite_double() })
+        is Some(cell_total) else {
+        return Err(CellTotalOutOfRange(part, operator))
       }
       centered_cells.push((part, operator, cell_total))
     }

@@ -128,15 +128,10 @@ fn exceeds_mm_tolerance(a : DecimalReading, b : DecimalReading) -> Bool {
 }
 
 ///|
-fn decimal_interaction_contrast(
-  reading : DecimalReading,
-  same_part : DecimalReading,
-  same_operator : DecimalReading,
-  origin : DecimalReading,
-) -> Double? {
+fn decimal_sum(readings : Array[DecimalReading]) -> DecimalReading? {
   let by_exponent : Map[@bigint.BigInt, @bigint.BigInt] = Map([])
   let zero = @bigint.BigInt::from_int(0)
-  for term in [reading, same_part.opposite(), same_operator.opposite(), origin] {
+  for term in readings {
     by_exponent[term.exponent] = by_exponent.get(term.exponent).unwrap_or(zero) +
       term.coefficient
   }
@@ -150,7 +145,7 @@ fn decimal_interaction_contrast(
     }
   }
   if terms.is_empty() {
-    return Some(0.0)
+    return Some({ coefficient: zero, exponent: zero, })
   }
   terms.sort_by(fn(a, b) { a.exponent.compare(b.exponent) })
   let scale = terms[0].exponent
@@ -166,10 +161,15 @@ fn decimal_interaction_contrast(
   for term in terms {
     coefficient += term.coefficient * ten.pow(term.exponent - scale)
   }
-  if coefficient.is_zero() {
+  Some({ coefficient, exponent: scale, })
+}
+
+///|
+fn DecimalReading::to_finite_double(self : DecimalReading) -> Double? {
+  if self.coefficient.is_zero() {
     return Some(0.0)
   }
-  let value = @string.parse_double("\{coefficient}e\{scale}") catch {
+  let value = @string.parse_double("\{self.coefficient}e\{self.exponent}") catch {
     _ => return None
   }
   if value.is_finite() && value != 0.0 {

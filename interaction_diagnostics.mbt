@@ -62,6 +62,11 @@ fn InteractionIssue::as_json(self : InteractionIssue) -> Json {
         "cell": interaction_cell(part, operator),
         "repeat": Json::string(repeat),
       })
+    CellTotalOutOfRange(part, operator) =>
+      Json::object({
+        "code": Json::string("CELL_TOTAL_OUT_OF_RANGE"),
+        "cell": interaction_cell(part, operator),
+      })
   }
 }
 

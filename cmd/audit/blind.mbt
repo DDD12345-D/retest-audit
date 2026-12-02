@@ -269,7 +269,7 @@ fn verify_blind_replay(
 }
 
 ///|
-const BLIND_SCORING_RULES = "raw-json-decimal-keyed-mm-anova-v2"
+const BLIND_SCORING_RULES = "raw-json-decimal-keyed-mm-anova-v3"
 
 ///|
 fn reject_historical_blind_rules(text : String) -> Unit raise AnswerError {
