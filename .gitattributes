@@ -1,1 +1,3 @@
 fixtures/** text eol=lf
+
+docs/holdout-107-108/** -text

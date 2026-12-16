@@ -1,0 +1,24 @@
+{
+  "time": "2026-12-16T15:49:32.299Z",
+  "approval": "负责人确认两题14条核准表及未调试用途，收答前冻结",
+  "files": {
+    "empty.json": "5645418b390c7ad422648c8c496558f2ece33cef09a5d00666c20a21a69e82b2",
+    "freeze.json": "2a982e4a5c962dea67dba44130e4b9873192d078395cfd5c1b2294209cf64d34",
+    "set.tsv": "746d89c36e786c92274895b494209d6fe7fa2523f6598558ace8404b2830b35b",
+    "splits.tsv": "26a86af22c5e4ac21794d46e81f60c9dd6646c4fdf0cc8f49d3461e2ae978c97",
+    "trial-107-a.request.json": "f5a78009d1ae23b616ba85c1bb74ad7f0ff8ecd6b2d18651cda79ac4f1ef9829",
+    "trial-107-b.request.json": "bf3ada346980fb8e6cc8b9df5069282f31b8339007d2d387f8bfe7a39d8b218c",
+    "trial-108-a.request.json": "b5fb3381b306f732527081c3849cff3989a5a633392fa920e3dd744d3b2474f9",
+    "trial-108-b.request.json": "3521c76437d0dded5d73d410006a152a12faa131e4d284593296206112b5353a",
+    "trial-107/plan.tsv": "993cb07e5587e0bce6382ea849a39fba942314d5b97109fa3a263839d7e8219a",
+    "trial-107/prompt-a.txt": "5a776b4af627fcb94815246f95e8a51c2553470062c6723a2294b66c507a155e",
+    "trial-107/prompt-b.txt": "2b39a9094aa857dbd29b6c0657f5264f6262575f260719a1a108f290ccb651ef",
+    "trial-107/reference.tsv": "bf8790bef0dfb5dcd4d41a373bf79b4f626f5f07b287f0c395f8cb5f24c7524d",
+    "trial-107/source.txt": "68fe937f0525c2b1f99739521dd7f905b44f0464ca0cfabc6ec5d438bb12b7ac",
+    "trial-108/plan.tsv": "423a67536344ca02e885af8b594d465d8c9b0e1dc716dee3f996d826605d3125",
+    "trial-108/prompt-a.txt": "5a776b4af627fcb94815246f95e8a51c2553470062c6723a2294b66c507a155e",
+    "trial-108/prompt-b.txt": "2b39a9094aa857dbd29b6c0657f5264f6262575f260719a1a108f290ccb651ef",
+    "trial-108/reference.tsv": "10907e5f3e0fb88de1d094514b9597f0d2a8818037aa088213757994a3070c11",
+    "trial-108/source.txt": "e36593273be15f1f74ce0f649d16acd1b6c2d443d9a81af224a70fcf4ce911c4"
+  }
+}

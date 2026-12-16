@@ -1,0 +1,9 @@
+part	operator	repeat	value	unit	source_line	source_quote
+导轨甲	东台	01	9.8	mm	3	导轨甲读 9.8 mm
+导轨甲	东台	02	9800	um	6	导轨甲为 9800 um
+导轨甲	西台	01	10.1	mm	4	导轨甲 10.1 mm
+导轨甲	西台	02	10.3	mm	5	导轨甲 10.3 mm
+导轨乙	东台	01	1.08	cm	3	导轨乙读 1.08 cm
+导轨乙	东台	02	11.0	mm	6	导轨乙为 11.0 mm
+导轨乙	西台	01	10.8	mm	4	导轨乙，读 10.8 mm
+导轨乙	西台	02	1.12	cm	5	导轨乙 1.12 cm

@@ -1,0 +1,7 @@
+part	operator	repeat	value	unit	source_line	source_quote
+片07	M	K	-3	um	3	−3 um（负三微米）
+片08	K	J	0	mm	4	读数 0 mm，指针恰好回零
+片07	K	J	未测	um	5	暂未测，探头接触不良
+片08	M	J	0.004	mm	6	读 0.004 mm
+片07	M	J	4	um	7	读 4 um
+片08	K	K	0.006	mm	8	读 0.006 mm

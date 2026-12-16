@@ -1,0 +1,5 @@
+call_id	trial_id	variant	status	retry_of	input_tokens	output_tokens
+trial-107-a-1	trial-107	a	success		21455	646
+trial-107-b-1	trial-107	b	success		21461	768
+trial-108-a-1	trial-108	a	success		21499	623
+trial-108-b-1	trial-108	b	success		21505	732

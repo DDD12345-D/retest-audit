@@ -1,0 +1,70 @@
+[
+  {
+    "id": "trial-107-a-1",
+    "sent": "2026-12-16T15:50:37.641Z",
+    "finished": "2026-12-16T15:50:43.724Z",
+    "request": "f5a78009d1ae23b616ba85c1bb74ad7f0ff8ecd6b2d18651cda79ac4f1ef9829",
+    "message": "532779571dd7623ddd9eef1459d50808e9c36c41cdc54e054e4e4eaf2c0c17ba",
+    "answer": "462bd25ea4f7fc27097042f33d47583b27c97c7edabdcce9a5aaf064f2a7062c",
+    "model": "deepseek-flash",
+    "thinking": "high",
+    "usage": {
+      "prompt_tokens": 21455,
+      "completion_tokens": 646,
+      "total_tokens": 22101,
+      "prompt_cache_hit_tokens": 11520,
+      "prompt_cache_miss_tokens": 9935
+    }
+  },
+  {
+    "id": "trial-107-b-1",
+    "sent": "2026-12-16T15:50:55.713Z",
+    "finished": "2026-12-16T15:51:00.782Z",
+    "request": "bf3ada346980fb8e6cc8b9df5069282f31b8339007d2d387f8bfe7a39d8b218c",
+    "message": "d3f6473acac8a35622ec751e1ab68fb842ae544428cdd40fc0d43cb1c37a4d9e",
+    "answer": "462bd25ea4f7fc27097042f33d47583b27c97c7edabdcce9a5aaf064f2a7062c",
+    "model": "deepseek-flash",
+    "thinking": "high",
+    "usage": {
+      "prompt_tokens": 21461,
+      "completion_tokens": 768,
+      "total_tokens": 22229,
+      "prompt_cache_hit_tokens": 11520,
+      "prompt_cache_miss_tokens": 9941
+    }
+  },
+  {
+    "id": "trial-108-a-1",
+    "sent": "2026-12-16T15:51:16.901Z",
+    "finished": "2026-12-16T15:51:20.951Z",
+    "request": "b5fb3381b306f732527081c3849cff3989a5a633392fa920e3dd744d3b2474f9",
+    "message": "e91e3c8efae4c3961ff6df0fca14558ae1a64082cac089834f869f4bbe3f1dd2",
+    "answer": "fdd2d8fe7c373ba88687399d3f071058ae0e8ebcb76d91003fb4a5f5b77affd3",
+    "model": "deepseek-flash",
+    "thinking": "high",
+    "usage": {
+      "prompt_tokens": 21499,
+      "completion_tokens": 623,
+      "total_tokens": 22122,
+      "prompt_cache_hit_tokens": 11520,
+      "prompt_cache_miss_tokens": 9979
+    }
+  },
+  {
+    "id": "trial-108-b-1",
+    "sent": "2026-12-16T15:51:28.406Z",
+    "finished": "2026-12-16T15:51:32.700Z",
+    "request": "3521c76437d0dded5d73d410006a152a12faa131e4d284593296206112b5353a",
+    "message": "6a71912a9786dcded2acf31c08f49c69daefe816b824948a7373bda8860fa35e",
+    "answer": "6283f05c94cae80a1ca2de80d426b6578588163970d561bb86079ca6095bbbf8",
+    "model": "deepseek-flash",
+    "thinking": "high",
+    "usage": {
+      "prompt_tokens": 21505,
+      "completion_tokens": 732,
+      "total_tokens": 22237,
+      "prompt_cache_hit_tokens": 11520,
+      "prompt_cache_miss_tokens": 9985
+    }
+  }
+]
