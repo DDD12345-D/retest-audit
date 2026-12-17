@@ -30,6 +30,7 @@ jobs:
           printf '%s\n' "$version"
           [[ "${version%% *}" == "v$MOONBIT_VERSION" ]]
           node -v
+          node docs/holdout-107-108/verify.cjs --self-test
           for target in js wasm; do
             moon check --frozen --deny-warn --target "$target"
             moon build --frozen --target "$target"
