@@ -102,3 +102,26 @@ test "partial cohort keeps verified attempts, paired usage and missing link coun
   }
   assert_true(err.contains("line 3"))
 }
+
+///|
+test "archived holdout and current seal agree and a modified seal fails" {
+  let splits = "fixtures/splits.tsv"
+  let f = "fixtures/holdout/trial-003/"
+  let manifest = f + "answer.tsv"
+  let legacy = holdout_seal(splits, manifest, receipt=f + "seal.json")
+  let seal = holdout_seal(splits, manifest)
+  let receipt = setup_blind_path_test() + "/seal.json"
+  write_blind_path_test_file(receipt, seal)
+  assert_eq(holdout_seal(splits, manifest, receipt~), legacy)
+  write_blind_path_test_file(
+    receipt,
+    seal.replace_all(old="issues=0", new="issues=1"),
+  )
+  let err = try {
+    ignore(holdout_seal(splits, manifest, receipt~))
+    abort("modified seal accepted")
+  } catch {
+    InvalidAnswer(message) => message
+  }
+  assert_true(err.contains("does not match"))
+}

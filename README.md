@@ -8,6 +8,19 @@
 
 项目的原创代码、文档和自创合成样例均采用 [MIT 许可证](LICENSE)。
 
+## 安装和版本
+
+在消费项目的模块根目录安装 [Mooncakes 0.1.0](https://mooncakes.io/docs/DDD12345-D/retest-audit@0.1.0)。
+
+```sh
+moon update
+moon add DDD12345-D/retest-audit@0.1.0
+```
+
+在使用该库的 `moon.pkg` 中添加 `import { "DDD12345-D/retest-audit" @audit, }`。库可在 JS 和 Wasm 使用，[消费示例](docs/命令参考.md)演示如何调用 `@audit.evaluate`。离线 CLI 使用 JS 和 Node.js，请从源码根目录运行。
+
+注册表 0.1.0 对应发布基线 `26631a3`。107、108 档案和后续盲测输入检查、退出码调整需使用相应源码。四次实测记录的模型选择为 deepseek-flash，精确后端版本未知。重放只能核对留存材料的一致性。
+
 从源码或解包后的模块根目录运行。下列命令使用 Bash、MoonBit `1.0.0-rc1+3c0520448` 和 Node.js `24.21.0`，可离线执行。
 
 ## 已有一份转录，核对差异

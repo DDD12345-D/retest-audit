@@ -620,3 +620,8 @@ jobs:
               diff -u "$package_root/consumer.expected.txt" "$package_root/consumer-$target.txt"
             done
           )
+          moon coverage clean
+          moon test --frozen --target js --deny-warn --enable-coverage
+          moon coverage report -f full_summary | tee "$RUNNER_TEMP/js-coverage.txt"
+          grep -Eq 'blind_link_coverage\.mbt: [1-9]' "$RUNNER_TEMP/js-coverage.txt"
+          grep -Eq 'blind_usage\.mbt: [1-9]' "$RUNNER_TEMP/js-coverage.txt"
