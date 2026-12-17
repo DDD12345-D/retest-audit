@@ -37,6 +37,9 @@ jobs:
             moon test --frozen --deny-warn --target "$target"
           done
           cli=_build/js/debug/build/cmd/audit/audit.js
+          evidence=docs/holdout-107-108
+          node "$cli" --replay-blind-set "$evidence/splits.tsv" "$evidence/set.tsv" "$evidence/freeze.json" "$evidence/score-final.json" > "$RUNNER_TEMP/107-108.json"
+          cmp "$evidence/score-final.json" "$RUNNER_TEMP/107-108.json"
           node "$cli" --help > "$RUNNER_TEMP/help.txt" 2> "$RUNNER_TEMP/help.stderr"
           test ! -s "$RUNNER_TEMP/help.stderr"
           grep -qF 'Usage: audit [--] SOURCE.txt REFERENCE.tsv CANDIDATE.tsv [CANDIDATE_B.tsv]' "$RUNNER_TEMP/help.txt"
