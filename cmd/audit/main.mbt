@@ -76,7 +76,16 @@ fn main {
   if (args.length() == 7 || args.length() == 8) && command == "--blind-usage" {
     try {
       let cohort = load_blind_cohort(args[3], args[4])
-      println(blind_usage_report(cohort, args[5], args[6], report?=args.get(7)))
+      let (usage, complete) = blind_usage_report(
+        cohort,
+        args[5],
+        args[6],
+        report?=args.get(7),
+      )
+      println(usage)
+      if !complete {
+        report_incomplete_blind_trial()
+      }
     } catch {
       InvalidAnswer(message) => report_cli_error(message)
     }

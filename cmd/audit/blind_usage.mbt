@@ -221,7 +221,7 @@ fn blind_usage_report(
   freeze_path : String,
   usage_path : String,
   report? : String,
-) -> String raise AnswerError {
+) -> (String, Bool) raise AnswerError {
   let freeze = verify_blind_cohort_freeze(cohort, freeze_path)
   let usage = read_saved_file(usage_path, "usage TSV")
   let calls = load_blind_usage(cohort, usage.content)
@@ -240,6 +240,7 @@ fn blind_usage_report(
       raise InvalidAnswer("blind freeze changed while checking usage")
     }
     add_paired_usage(fields, calls, score)
+    return (Json::object(fields).stringify(), score.complete)
   }
-  Json::object(fields).stringify()
+  (Json::object(fields).stringify(), true)
 }

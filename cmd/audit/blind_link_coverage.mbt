@@ -213,8 +213,5 @@ fn blind_link_coverage(
     )
   }
   let result = Json::object(fields).stringify()
-  (
-    result,
-    !slots.any(fn(slot) { slot.status == "scored" && slot.call_id is None }),
-  )
+  (result, score.complete && !slots.any(fn(slot) { slot.call_id is None }))
 }

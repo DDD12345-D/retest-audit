@@ -23,6 +23,7 @@ fn check_blind_attempt(
 
 ///|
 priv struct VerifiedBlindScore {
+  complete : Bool
   archive : SavedFile
   freeze_sha256 : Json
   trials : Array[Json]
@@ -35,7 +36,7 @@ fn read_verified_blind_score(
   report : String,
 ) -> VerifiedBlindScore raise AnswerError {
   let archive = read_saved_file(report, "blind report")
-  let (verified, _) = score_blind_cohort(cohort, freeze, Some(archive))
+  let (verified, complete) = score_blind_cohort(cohort, freeze, Some(archive))
   let scored = @json.parse(verified) catch {
     _ => raise InvalidAnswer("cannot interpret the verified blind report")
   }
@@ -44,7 +45,7 @@ fn read_verified_blind_score(
     root.get("freeze_sha256") is Some(freeze_sha256) else {
     raise InvalidAnswer("cannot interpret the verified blind report")
   }
-  { archive, freeze_sha256, trials, }
+  { archive, freeze_sha256, trials, complete, }
 }
 
 ///|
