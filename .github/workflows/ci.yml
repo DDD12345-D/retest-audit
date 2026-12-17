@@ -581,7 +581,7 @@ jobs:
           grep -Fx 'invalid answer JSON or repeated object member' "$RUNNER_TEMP/bom.stderr"
           printf '%s\n' 'Packaging source and checking consumers from the resulting ZIP'
           moon package --frozen
-          archive=_build/publish/DDD12345-D-retest-audit-0.1.0.zip
+          archive=_build/publish/DDD12345-D-retest-audit-0.1.1.zip
           test -s "$archive"
           package_root="$RUNNER_TEMP/retest-package"
           unpacked="$package_root/retest-audit"
