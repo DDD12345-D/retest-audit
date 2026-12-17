@@ -18,11 +18,9 @@ fn load_blind_trial(
 ) -> BlindTrial raise AnswerError {
   let plan = read_saved_file(plan_path, "blind plan")
   let text = plan.content
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
+  let lines = normalized_input(text)
     .split("\n")
-    .map(fn(line) { line.trim(char_set="\r").to_owned() })
+    .map(fn(line) { line.to_owned() })
     .filter(fn(line) { line != "" })
     .collect()
   let header = "trial_id\tsource_group_id\tmode\tsource\treference\tprompt_a\tprompt_b"
@@ -47,10 +45,10 @@ fn load_blind_trial(
   }
   let source_file = resolve_batch_path(plan_path, source_path)
   let reference_file = resolve_batch_path(plan_path, reference_path)
-  let declared = splits.content
+  let declared = normalized_input(splits.content)
     .split("\n")
     .any(fn(line) {
-      match line.trim(char_set="\r").split("\t").collect() {
+      match line.split("\t").collect() {
         [trial, source_group, split, source, reference, _] =>
           trial.to_owned() == id &&
           source_group.to_owned() == group &&

@@ -64,19 +64,14 @@ fn parse_answer_manifest(
     "raw_answer", "normalized_answer", "source", "reference",
   ]
   let fields : Map[String, String] = Map([])
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
-    .split("\n")
-    .collect()
-  if lines.is_empty() ||
-    lines[0].trim(char_set="\r").to_owned() != "field\tvalue" {
+  let lines = normalized_input(text).split("\n").collect()
+  if lines.is_empty() || lines[0].to_owned() != "field\tvalue" {
     raise InvalidAnswer(
       "answer manifest must start with field and value TSV headers",
     )
   }
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i].to_owned()
     if line == "" {
       continue
     }

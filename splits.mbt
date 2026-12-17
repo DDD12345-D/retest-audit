@@ -65,10 +65,12 @@ fn check_split_declarations(
   let lines = text
     .strip_prefix("\u{FEFF}")
     .unwrap_or(text[:])
+    .to_owned()
+    .replace_all(old="\r\n", new="\n")
     .split("\n")
     .collect()
   let header = "trial_id\tsource_group_id\tsplit\tsource\treference\tcandidate"
-  if lines.is_empty() || lines[0].trim(char_set="\r").to_owned() != header {
+  if lines.is_empty() || lines[0].to_owned() != header {
     raise InvalidInput(
       "unexpected split TSV header: source_group_id is required",
     )
@@ -77,7 +79,10 @@ fn check_split_declarations(
   let groups : Map[String, SplitDeclaration] = Map([])
   let rows : Array[SplitDeclaration] = []
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i]
+    if line.contains("\r") {
+      raise InvalidInput("split TSV line \{i + 1}: unexpected carriage return")
+    }
     if line == "" {
       continue
     }

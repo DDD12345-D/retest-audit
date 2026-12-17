@@ -13,10 +13,10 @@ fn holdout_seal(
   let source = resolve_batch_path(manifest, fields["source"])
   let reference = resolve_batch_path(manifest, fields["reference"])
   let candidate = resolve_batch_path(manifest, fields["normalized_answer"])
-  let declared = splits.content
+  let declared = normalized_input(splits.content)
     .split("\n")
     .any(fn(line) {
-      match line.trim(char_set="\r").split("\t").collect() {
+      match line.split("\t").collect() {
         [trial, _, split, input, truth, response] =>
           trial.to_owned() == fields["trial_id"] &&
           split.to_owned() == "holdout" &&

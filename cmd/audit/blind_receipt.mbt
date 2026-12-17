@@ -18,11 +18,9 @@ fn blind_response_receipt(
   }
   let metadata = read_saved_file(metadata_path, "response metadata")
   let text = metadata.content
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
+  let lines = normalized_input(text)
     .split("\n")
-    .map(fn(line) { line.trim(char_set="\r").to_owned() })
+    .map(fn(line) { line.to_owned() })
     .filter(fn(line) { line != "" })
     .collect()
   let base = "provider\tmodel\tmodel_version"

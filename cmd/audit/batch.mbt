@@ -78,13 +78,9 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     raise BadManifest("cannot read batch TSV (\{file[0]})")
   }
   let text = file[1]
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
-    .split("\n")
-    .collect()
+  let lines = normalized_input(text).split("\n").collect()
   let base = "trial_id\tsource\treference\tcandidate_a\tcandidate_b"
-  let header = lines[0].strip_suffix("\r").unwrap_or(lines[0]).to_owned()
+  let header = lines[0].to_owned()
   let columns = if header == base {
     5
   } else if header == base + "\tcandidate_a_format\tcandidate_b_format" {
@@ -96,13 +92,14 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
   let errors : Array[String] = []
   let ids : Map[String, Int32] = Map([])
   for i in 1..<lines.length() {
-    let line = lines[i].strip_suffix("\r").unwrap_or(lines[i]).to_owned()
+    let line = lines[i].to_owned()
     if line == "" {
       continue
     }
     let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
     let at = "batch TSV line \{i + 1}"
-    if fields.length() != columns || fields[1:].any(fn(f) { f.is_blank() }) {
+    if fields.length() != columns ||
+      fields[1:].any(fn(f) { f.is_blank() || f.contains("\r") }) {
       let count = if columns == 5 { "five" } else { "seven" }
       errors.push("\{at}: expected \{count} nonempty columns")
       continue

@@ -51,3 +51,59 @@ test "split declaration checks the same rows with a leading BOM" {
   let splits = "trial_id\tsource_group_id\tsplit\tsource\treference\tcandidate\nT1\tG1\tholdout\ts.txt\tr.tsv\tc.tsv"
   assert_eq(check_splits("\u{FEFF}" + splits), check_splits(splits))
 }
+
+///|
+test "TSV accepts CRLF but never silently repairs CR inside a key or unit" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  let body = "P\tQ\t1\t42\tmm"
+  let rows = parse_table(header + "\r\n" + body + "\r\n", reference=false)
+  assert_eq(rows[0].part, "P")
+  for
+    text in [
+      header + "\n\r" + body,
+      header + "\n" + body + "\r",
+      header + "\n" + body + "\r\r\n",
+      header + "\r\r\n" + body,
+    ] {
+    let rejected = try {
+      ignore(parse_table(text, reference=false))
+      false
+    } catch {
+      InvalidInput(_) => true
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+test "a final bare CR in a source quote is evidence, not padding" {
+  let header = "part\toperator\trepeat\tvalue\tunit\tsource_line\tsource_quote"
+  let text = header + "\r\nP\tQ\t1\t42\tmm\t1\tabc"
+  let rows = parse_table(text + "\r", reference=true)
+  assert_eq(rows[0].source_quote, Some("abc\r"))
+  validate_reference("abc\r", rows)
+  validate_reference("abc\n", parse_table(text + "\r\n", reference=true))
+  let message = try {
+    validate_reference("abc\n", rows)
+    abort("quote was shortened")
+  } catch {
+    InvalidInput(message) => message
+  }
+  assert_true(message.contains("source quote not found"))
+}
+
+///|
+test "split declarations reject a bare CR at either end of a row" {
+  let header = "trial_id\tsource_group_id\tsplit\tsource\treference\tcandidate\r\n"
+  let row = "T1\tG1\tholdout\ts.txt\tr.tsv\tc.tsv"
+  ignore(check_splits(header + row + "\r\n"))
+  for bad in ["\r" + row, row + "\r"] {
+    let diagnostic = try {
+      ignore(check_splits(header + bad))
+      abort("bare CR in split accepted")
+    } catch {
+      InvalidInput(message) => message
+    }
+    assert_true(diagnostic.contains("line 2"))
+  }
+}

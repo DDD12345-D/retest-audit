@@ -143,24 +143,28 @@ pub fn parse_table(
   let lines = text
     .strip_prefix("\u{FEFF}")
     .unwrap_or(text[:])
+    .to_owned()
+    .replace_all(old="\r\n", new="\n")
     .split("\n")
     .collect()
   let expected = "part\toperator\trepeat\tvalue\tunit" +
     (if reference { "\tsource_line" } else { "" })
-  let header = if lines.is_empty() {
-    ""
-  } else {
-    lines[0].trim_end().to_owned()
-  }
+  let header = if lines.is_empty() { "" } else { lines[0].to_owned() }
   let quoted = reference && header == expected + "\tsource_quote"
   if header != expected && !quoted {
     raise InvalidInput("unexpected TSV header")
   }
   let rows : Array[Row] = []
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i]
     if line != "" {
       let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
+      // A bare CR may be part of quoted source text, never a record separator.
+      for index, field in fields {
+        if field.contains("\r") && !(quoted && index == 6) {
+          raise InvalidInput("TSV line \{i + 1}: unexpected carriage return")
+        }
+      }
       if quoted {
         if fields.length() != 7 || fields[6].is_blank() {
           raise InvalidInput(

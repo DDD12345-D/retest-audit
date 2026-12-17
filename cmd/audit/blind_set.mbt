@@ -26,12 +26,8 @@ fn load_blind_cohort(
   let splits = read_blind_splits(splits_path)
   let plans = read_saved_file(set_path, "blind set")
   let text = plans.content
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
-    .split("\n")
-    .collect()
-  if lines[0].trim(char_set="\r").to_owned() != "plan\tanswer_a\tanswer_b" {
+  let lines = normalized_input(text).split("\n").collect()
+  if lines[0].to_owned() != "plan\tanswer_a\tanswer_b" {
     raise InvalidAnswer(
       "blind set requires plan, answer_a and answer_b columns",
     )
@@ -42,7 +38,7 @@ fn load_blind_cohort(
   let source_lines : Map[String, Int32] = Map([])
   let answer_paths : Map[String, Bool] = Map([])
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i].to_owned()
     if line == "" {
       continue
     }

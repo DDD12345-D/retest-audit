@@ -34,19 +34,15 @@ fn load_blind_usage(
   cohort : BlindCohort,
   text : String,
 ) -> Array[UsageCall] raise AnswerError {
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
-    .split("\n")
-    .collect()
+  let lines = normalized_input(text).split("\n").collect()
   let header = "call_id\ttrial_id\tvariant\tstatus\tretry_of\tinput_tokens\toutput_tokens"
-  if lines[0].trim(char_set="\r").to_owned() != header {
+  if lines[0].to_owned() != header {
     raise InvalidAnswer("usage TSV line 1: unexpected header")
   }
   let calls : Array[UsageCall] = []
   let seen : Map[String, UsageCall] = Map([])
   for i in 1..<lines.length() {
-    let line = lines[i].trim(char_set="\r").to_owned()
+    let line = lines[i].to_owned()
     if line == "" {
       continue
     }

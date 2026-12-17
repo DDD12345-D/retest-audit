@@ -160,18 +160,14 @@ fn blind_link_coverage(
   let slots = link_slots(score)
   let links = read_saved_file(manifest, "attempt links TSV")
   let text = links.content
-  let lines = text
-    .strip_prefix("\u{FEFF}")
-    .unwrap_or(text[:])
-    .split("\n")
-    .collect()
-  let first = lines[0].strip_suffix("\r").unwrap_or(lines[0]).to_owned()
+  let lines = normalized_input(text).split("\n").collect()
+  let first = lines[0].to_owned()
   if first != "link\tusage\trequest\tmetadata\treceipt" {
     raise InvalidAnswer("attempt links TSV line 1: unexpected header")
   }
   let seen_calls : Map[String, Bool] = Map([])
   for i in 1..<lines.length() {
-    let line = lines[i].strip_suffix("\r").unwrap_or(lines[i])
+    let line = lines[i]
     if line.is_empty() {
       continue
     }
