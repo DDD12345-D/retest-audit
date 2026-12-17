@@ -68,10 +68,33 @@ fn load_blind_trial(
   }
   let source = read_saved_file(source_file, "blind source")
   let reference = read_saved_file(reference_file, "blind reference")
+  let path_a = resolve_batch_path(plan_path, prompt_a)
+  let path_b = resolve_batch_path(plan_path, prompt_b)
+  let private_keys = blind_answer_keys(reference_file)
+  for path in [source_file, path_a, path_b] {
+    for key in blind_answer_keys(path) {
+      if private_keys.contains(key) {
+        raise InvalidAnswer("blind request input aliases the reference file")
+      }
+    }
+  }
   let prompts = (
-    read_saved_file(resolve_batch_path(plan_path, prompt_a), "prompt A"),
-    read_saved_file(resolve_batch_path(plan_path, prompt_b), "prompt B"),
+    read_saved_file(path_a, "prompt A"),
+    read_saved_file(path_b, "prompt B"),
   )
+  // Check the actual export text too, including copied tables and pasted TSV.
+  // These checks never change the bytes used for hashing or export.
+  let table = normalized_input(reference.content).trim().to_owned()
+  let a = normalized_input(prompts.0.content).trim().to_owned()
+  let b = normalized_input(prompts.1.content).trim().to_owned()
+  if a.contains(table) ||
+    b.contains(table) ||
+    normalized_input(source.content).contains(table) {
+    raise InvalidAnswer("blind request input contains the reference table")
+  }
+  if a.is_empty() || b.is_empty() || a == b {
+    raise InvalidAnswer("blind plan requires two distinct nonempty prompts")
+  }
   let rows = try {
     let rows = @ledger.parse_table(reference.content, reference=true)
     @ledger.validate_reference(source.content, rows)
@@ -225,6 +248,9 @@ fn score_blind_trial(
       "blind freeze does not match the trial, inputs or rules",
     )
   }
+  let slots : Map[String, Bool] = Map([])
+  register_answer_path(slots, first, "blind trial")
+  register_answer_path(slots, second, "blind trial")
   let (a, a_evaluation) = blind_slot(trial, first)
   let (b, b_evaluation) = blind_slot(trial, second)
   let (status, delta) = match (a_evaluation, b_evaluation) {

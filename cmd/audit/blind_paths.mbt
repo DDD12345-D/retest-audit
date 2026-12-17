@@ -58,6 +58,29 @@ extern "js" fn blind_answer_slot_status(file : String) -> String =
   #| }
 
 ///|
+fn register_answer_path(
+  seen : Map[String, Bool],
+  path : String,
+  at : String,
+) -> Unit raise AnswerError {
+  for key in blind_answer_keys(path) {
+    if seen.get(key) is Some(_) {
+      raise InvalidAnswer("\{at}: answer paths must be unique across slots")
+    }
+    seen[key] = true
+  }
+}
+
+///|
+fn normalized_input(text : String) -> String {
+  text
+  .strip_prefix("\u{FEFF}")
+  .unwrap_or(text[:])
+  .to_owned()
+  .replace_all(old="\r\n", new="\n")
+}
+
+///|
 fn require_empty_answer_slot(
   trial : String,
   variant : String,

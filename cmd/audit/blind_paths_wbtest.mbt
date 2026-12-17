@@ -76,6 +76,131 @@ test "blind plans resolve paths through an alias of an existing parent" {
 }
 
 ///|
+test "single blind score and replay distinguish file identity from identical bytes" {
+  let dir = setup_blind_path_test()
+  let split = dir + "/splits.tsv"
+  let trial = load_blind_trial(
+    split,
+    dir + "/plan.tsv",
+    read_blind_splits(split),
+  )
+  let freeze = dir + "/freeze.json"
+  let report = dir + "/score.json"
+  let a = dir + "/answers/a.json"
+  let b = dir + "/answers/b.json"
+  let link = dir + "/alias.json"
+  let response = read_utf8("fixtures/blind/response-b.json")
+  write_blind_path_test_file(freeze, trial.freeze.stringify())
+  write_blind_path_test_file(a, response)
+  write_blind_path_test_file(b, response)
+  add_blind_path_test_hardlink(a, link)
+  let (text, complete) = score_blind_trial(trial, freeze, a, b)
+  assert_true(complete)
+  write_blind_path_test_file(report, text)
+  ignore(score_blind_trial(trial, freeze, a, b, replay=report))
+  for
+    other_path in [
+      a,
+      dir + "/linked/a.json",
+      dir + "/answers/../answers/a.json",
+      link,
+    ] {
+    for replay in [None, Some(report)] {
+      let message = try {
+        ignore(score_blind_trial(trial, freeze, a, other_path, replay?))
+        abort("one physical answer was accepted twice")
+      } catch {
+        InvalidAnswer(message) => message
+      }
+      assert_true(message.contains("answer paths must be unique"))
+    }
+  }
+}
+
+///|
+test "reject a reference used as a prompt, including aliases and pasted copies" {
+  let dir = setup_blind_path_test()
+  let split = dir + "/splits.tsv"
+  let plan = dir + "/plan.tsv"
+  let set = dir + "/set.tsv"
+  blind_path_test_plan(set, "a.json", "b.json")
+  let original = read_utf8(plan)
+  let reference = dir + "/reference.tsv"
+  add_blind_path_test_hardlink(reference, dir + "/alias.txt")
+  let copy = "\u{FEFF}" + read_utf8(reference).replace_all(old="\n", new="\r\n")
+  write_blind_path_test_file(dir + "/copy.txt", copy)
+  write_blind_path_test_file(dir + "/pasted.txt", "prompt\n" + copy + "\nend")
+  for field in ["prompt-a.txt", "prompt-b.txt"] {
+    for file in ["./reference.tsv", "alias.txt", "copy.txt", "pasted.txt"] {
+      write_blind_path_test_file(
+        plan,
+        original.replace_all(old=field, new=file),
+      )
+      for strict in [true, false] {
+        let message = try {
+          ignore(load_blind_cohort(split, set, require_empty=strict))
+          abort("reference leak accepted")
+        } catch {
+          InvalidAnswer(message) => message
+        }
+        assert_true(message.contains("reference"))
+      }
+    }
+  }
+  write_blind_path_test_file(plan, original)
+  write_blind_path_test_file(
+    dir + "/prompt-b.txt",
+    "\u{FEFF}" + read_utf8(dir + "/prompt-a.txt") + "\r\n",
+  )
+  let message = try {
+    ignore(load_blind_cohort(split, set))
+    abort("identical prompts accepted")
+  } catch {
+    InvalidAnswer(message) => message
+  }
+  assert_true(message.contains("distinct"))
+}
+
+///|
+test "renaming a trial and group cannot count its source twice" {
+  let dir = setup_blind_path_test()
+  let split = dir + "/splits.tsv"
+  let set = dir + "/set.tsv"
+  let plan = read_utf8(dir + "/plan.tsv")
+  write_blind_path_test_file(
+    dir + "/other.tsv",
+    plan
+    .replace_all(old="005", new="006")
+    .replace_all(old="source.txt", new="copy.txt"),
+  )
+  write_blind_path_test_file(
+    split,
+    read_utf8(split).trim_end().to_owned() +
+    "\ntrial-006\tsource-006\tholdout\tcopy.txt\treference.tsv\tother.json\n",
+  )
+  write_blind_path_test_file(
+    set, "plan\tanswer_a\tanswer_b\nplan.tsv\ta\tb\nother.tsv\tc\td\n",
+  )
+  let source = read_utf8(dir + "/source.txt")
+  for
+    text in [
+      source,
+      "\u{FEFF}" + source.replace_all(old="\n", new="\r\n") + "\n",
+    ] {
+    write_blind_path_test_file(dir + "/copy.txt", text)
+    let message = try {
+      ignore(load_blind_cohort(split, set, require_empty=true))
+      abort("duplicate text accepted")
+    } catch {
+      InvalidAnswer(message) => message
+    }
+    assert_eq(message, "blind set line 3: repeated source text from line 2")
+  }
+  write_blind_path_test_file(dir + "/copy.txt", source + "\nother")
+  assert_eq(load_blind_cohort(split, set).entries.length(), 2)
+}
+
+///|
 test "blind scoring accepts separate identical files and rejects a late hard link" {
   let dir = setup_blind_path_test()
   let plan = dir + "/set.tsv"

@@ -357,12 +357,7 @@ fn main {
             None
           } else {
             let text = read[1]
-            let normalized = text
-              .strip_prefix("\u{FEFF}")
-              .unwrap_or(text[:])
-              .to_owned()
-              .replace_all(old="\r\n", new="\n")
-            Some(sha256_utf8(normalized))
+            Some(sha256_utf8(normalized_input(text)))
           }
         })
       }

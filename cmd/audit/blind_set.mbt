@@ -39,6 +39,7 @@ fn load_blind_cohort(
   let entries : Array[BlindEntry] = []
   let ids : Map[String, Bool] = Map([])
   let groups : Map[String, Bool] = Map([])
+  let source_lines : Map[String, Int32] = Map([])
   let answer_paths : Map[String, Bool] = Map([])
   for i in 1..<lines.length() {
     let line = lines[i].trim(char_set="\r").to_owned()
@@ -66,6 +67,11 @@ fn load_blind_cohort(
     if ids.get(trial.id) is Some(_) || groups.get(trial.group) is Some(_) {
       raise InvalidAnswer("\{at}: repeated trial ID or source group")
     }
+    let digest = sha256_utf8(normalized_input(trial.source).trim().to_owned())
+    if source_lines.get(digest) is Some(previous) {
+      raise InvalidAnswer("\{at}: repeated source text from line \{previous}")
+    }
+    source_lines[digest] = i + 1
     if !entries.is_empty() && trial.mode != entries[0].trial.mode {
       raise InvalidAnswer("\{at}: all trials must use the same mode")
     }
@@ -84,12 +90,7 @@ fn load_blind_cohort(
       require_empty_answer_slot(trial.id, "b", second)
     }
     for path in [first, second] {
-      for key in blind_answer_keys(path) {
-        if answer_paths.get(key) is Some(_) {
-          raise InvalidAnswer("\{at}: answer paths must be unique across slots")
-        }
-        answer_paths[key] = true
-      }
+      register_answer_path(answer_paths, path, at)
     }
     entries.push({ trial, first, second, })
   }
