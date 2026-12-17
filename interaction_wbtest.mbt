@@ -175,6 +175,27 @@ test "interaction reports underflow instead of silently returning zero" {
 }
 
 ///|
+test "subnormal contrasts lost in division are not exact zero" {
+  let header = "part\toperator\trepeat\tvalue\tunit\n"
+  for corner in ["5e-324", "1e-323"] {
+    for first in ["0", "-" + corner] {
+      let body = Array::makei(8, i => {
+        let reading = if i == 7 { corner } else if i == 6 { first } else { "0" }
+        "\{i / 4}\t\{i / 2 % 2}\t\{i % 2 + 1}\t\{reading}\tmm"
+      })
+      for ordered in [body, Array::makei(8, i => body[7 - i])] {
+        let rows = parse_table(header + ordered.join("\n"), reference=false)
+        if first == "0" {
+          assert_true(analyze_interaction(rows) is Err(UnderflowMeanSquare))
+        } else {
+          assert_eq(interaction_ms(rows), Some(0.0))
+        }
+      }
+    }
+  }
+}
+
+///|
 test "opposing repeat contrasts are summed exactly before rounding" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   let rows = Array::makei(8, i => {

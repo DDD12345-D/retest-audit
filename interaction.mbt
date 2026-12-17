@@ -142,19 +142,21 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
   }
   let grand = total / rows.length().to_double()
   let mut sum = 0.0
-  let mut nonzero_residual = false
+  // The anchor row and column are zero, so a nonzero contrast total
+  // implies nonzero interaction even if division erases every residual.
+  let mut nonzero_contrast = false
   for (part, operator, cell_total) in centered_cells {
     let residual = cell_total / repeats.to_double() -
       part_totals[part] / (o * repeats).to_double() -
       operator_totals[operator] / (p * repeats).to_double() +
       grand
     sum += residual * residual
-    if residual != 0.0 {
-      nonzero_residual = true
+    if cell_total != 0.0 {
+      nonzero_contrast = true
     }
   }
   let mean_square = repeats.to_double() * sum / ((p - 1) * (o - 1)).to_double()
-  if mean_square == 0.0 && nonzero_residual {
+  if mean_square == 0.0 && nonzero_contrast {
     Err(UnderflowMeanSquare)
   } else if mean_square.is_finite() {
     Ok(mean_square)
