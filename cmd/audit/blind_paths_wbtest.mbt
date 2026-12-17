@@ -197,7 +197,59 @@ test "renaming a trial and group cannot count its source twice" {
     assert_eq(message, "blind set line 3: repeated source text from line 2")
   }
   write_blind_path_test_file(dir + "/copy.txt", source + "\nother")
+  let repeated = try {
+    ignore(load_blind_cohort(split, set))
+    abort("reworded copy counted twice")
+  } catch {
+    InvalidAnswer(message) => message
+  }
+  assert_true(repeated.contains("same keyed reference records"))
+  for file in ["other.tsv", "splits.tsv"] {
+    let path = dir + "/" + file
+    write_blind_path_test_file(
+      path,
+      read_utf8(path).replace_all(
+        old="copy.txt\treference.tsv",
+        new="copy.txt\tother-ref.tsv",
+      ),
+    )
+  }
+  write_blind_path_test_file(
+    dir + "/other-ref.tsv",
+    read_utf8(dir + "/reference.tsv").replace_all(old="T7", new="T8"),
+  )
+  write_blind_path_test_file(
+    dir + "/copy.txt",
+    source.replace_all(old="T7", new="T8"),
+  )
   assert_eq(load_blind_cohort(split, set).entries.length(), 2)
+}
+
+///|
+test "reject a headerless reference row in either prompt without flagging isolated readings" {
+  let dir = setup_blind_path_test()
+  let split = dir + "/splits.tsv"
+  let set = dir + "/set.tsv"
+  blind_path_test_plan(set, "a.json", "b.json")
+  for name in ["prompt-a.txt", "prompt-b.txt"] {
+    let path = dir + "/" + name
+    let original = read_utf8(path)
+    for
+      text in [
+        "T7\t庚\t2\t未测\tmm", "T7\t辛\t1\t1.2\tcm\t4\t复测 1：1.2 cm",
+      ] {
+      write_blind_path_test_file(path, original + "\n" + text + "\nend")
+      let message = try {
+        ignore(load_blind_cohort(split, set, require_empty=true))
+        abort("pasted reference record")
+      } catch {
+        InvalidAnswer(message) => message
+      }
+      assert_true(message.contains("reference data"))
+    }
+    write_blind_path_test_file(path, original + "例 1.2 cm")
+    assert_eq(load_blind_cohort(split, set).entries.length(), 1)
+  }
 }
 
 ///|

@@ -36,6 +36,7 @@ fn load_blind_cohort(
   let ids : Map[String, Bool] = Map([])
   let groups : Map[String, Bool] = Map([])
   let source_lines : Map[String, Int32] = Map([])
+  let reference_lines : Map[String, Int32] = Map([])
   let answer_paths : Map[String, Bool] = Map([])
   for i in 1..<lines.length() {
     let line = lines[i].to_owned()
@@ -68,6 +69,12 @@ fn load_blind_cohort(
       raise InvalidAnswer("\{at}: repeated source text from line \{previous}")
     }
     source_lines[digest] = i + 1
+    if reference_lines.get(trial.reference_identity) is Some(previous) {
+      raise InvalidAnswer(
+        "\{at}: same keyed reference records as line \{previous}; select one representative per source group",
+      )
+    }
+    reference_lines[trial.reference_identity] = i + 1
     if !entries.is_empty() && trial.mode != entries[0].trial.mode {
       raise InvalidAnswer("\{at}: all trials must use the same mode")
     }

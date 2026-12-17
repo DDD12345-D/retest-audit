@@ -4,6 +4,7 @@ priv struct BlindTrial {
   group : String
   mode : String
   source : String
+  reference_identity : String
   reference : Array[@ledger.Row]
   prompts : (SavedFile, SavedFile)
   prompt_hashes : (String, String)
@@ -100,6 +101,27 @@ fn load_blind_trial(
   } catch {
     @ledger.InvalidInput(message) => raise InvalidAnswer(message)
   }
+  // Preserve decimal spelling. Validated TSV fields cannot contain tabs or LF.
+  // Exclude line numbers and quotations so moving the evidence does not
+  // turn the same set of keyed measurements into an independent replicate.
+  let records : Array[String] = []
+  let source_text = normalized_input(source.content)
+  for i, line in normalized_input(reference.content).split("\n").collect() {
+    if i == 0 || line == "" {
+      continue
+    }
+    let fields = line.split("\t").collect()
+    let record = Array::makei(5, j => fields[j].to_owned()).join("\t")
+    if a.contains(record) ||
+      b.contains(record) ||
+      source_text.contains(record + "\t" + fields[5].to_owned()) {
+      raise InvalidAnswer(
+        "blind request contains reference data from row \{i + 1}",
+      )
+    }
+    records.push(record)
+  }
+  records.sort()
   let freeze = Json::object({
     "schema_version": Json::number(1.0),
     "trial_id": Json::string(id),
@@ -121,6 +143,7 @@ fn load_blind_trial(
     group,
     mode,
     source: source.content,
+    reference_identity: sha256_utf8(records.join("\n")),
     reference: rows,
     prompts,
     prompt_hashes: (prompts.0.sha256, prompts.1.sha256),
