@@ -12,6 +12,42 @@ priv struct BlindTrial {
 }
 
 ///|
+fn contains_answer(text : String, row : @ledger.Row, identity : String) -> Bool {
+  let prefix = "\{row.part}\t\{row.operator}\t\{row.repeat}\t"
+  if !text.contains(prefix) {
+    return false
+  }
+  for i, tail in text.split(prefix).collect() {
+    if i == 0 {
+      continue
+    }
+    let line = tail.split("\n").collect()[0]
+    let fields = line.split("\t").collect()
+    if fields.length() < 2 {
+      continue
+    }
+    let raw = fields[0].trim().to_owned()
+    let value = if raw == "null" { "未测" } else { raw }
+    let unit = fields[1].trim()
+    for u in ["mm", "cm", "um"] {
+      if !unit.has_prefix(u) {
+        continue
+      }
+      let candidate = @ledger.parse_table(
+        "part\toperator\trepeat\tvalue\tunit\n" + prefix + value + "\t" + u,
+        reference=false,
+      ) catch {
+        @ledger.InvalidInput(_) => continue
+      }
+      if candidate[0].exact_identity() == identity {
+        return true
+      }
+    }
+  }
+  false
+}
+
+///|
 fn load_blind_trial(
   splits_path : String,
   plan_path : String,
@@ -101,22 +137,17 @@ fn load_blind_trial(
   } catch {
     @ledger.InvalidInput(message) => raise InvalidAnswer(message)
   }
-  // Preserve decimal spelling. Validated TSV fields cannot contain tabs or LF.
   // Exclude line numbers and quotations so moving the evidence does not
   // turn the same set of keyed measurements into an independent replicate.
   let records : Array[String] = []
   let source_text = normalized_input(source.content)
-  for i, line in normalized_input(reference.content).split("\n").collect() {
-    if i == 0 || line == "" {
-      continue
-    }
-    let fields = line.split("\t").collect()
-    let record = Array::makei(5, j => fields[j].to_owned()).join("\t")
-    if a.contains(record) ||
-      b.contains(record) ||
-      source_text.contains(record + "\t" + fields[5].to_owned()) {
+  for i, row in rows {
+    let record = row.exact_identity()
+    if contains_answer(a, row, record) ||
+      contains_answer(b, row, record) ||
+      contains_answer(source_text, row, record) {
       raise InvalidAnswer(
-        "blind request contains reference data from row \{i + 1}",
+        "blind request contains reference data from record \{i + 1}",
       )
     }
     records.push(record)

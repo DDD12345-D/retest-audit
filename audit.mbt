@@ -23,6 +23,24 @@ fn Row::key(self : Row) -> String {
 }
 
 ///|
+/// Exact keyed identity in mm for grouping and disclosure checks.
+/// No tolerance or Double rounding. The three key fields exclude tabs and LF.
+pub fn Row::exact_identity(self : Row) -> String {
+  let value = match self.exact_mm {
+    None => "missing"
+    Some(x) if x.coefficient.is_zero() => "0"
+    Some(x) => {
+      let digits = x.coefficient.to_string()
+      let significant = digits.trim_end(char_set="0").to_owned()
+      let exp = x.exponent +
+        @bigint.BigInt::from_int(digits.length() - significant.length())
+      "\{significant}e\{exp}"
+    }
+  }
+  "\{self.part}\t\{self.operator}\t\{self.repeat}\t\{value}\tmm"
+}
+
+///|
 fn make_row(
   part : String,
   operator : String,

@@ -73,6 +73,7 @@ pub struct Row {
   source_quote : String?
   // private fields
 }
+pub fn Row::exact_identity(Self) -> String
 
 pub struct Score {
   reference_keys : Int32

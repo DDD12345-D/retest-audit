@@ -214,9 +214,28 @@ test "renaming a trial and group cannot count its source twice" {
       ),
     )
   }
+  let converted = read_utf8(dir + "/reference.tsv")
+    .replace_all(old="1.2\tcm", new="12\tmm")
+    .replace_all(old="1.8\tcm", new="18000\tum")
+  write_blind_path_test_file(dir + "/other-ref.tsv", converted)
+  let msg = try {
+    ignore(load_blind_cohort(split, set, require_empty=true))
+    abort("converted duplicate accepted")
+  } catch {
+    InvalidAnswer(message) => message
+  }
+  assert_true(msg.contains("same keyed reference records"))
+  blind_path_test_plan(set, "a", "b")
+  assert_eq(
+    load_blind_cohort(split, set, require_empty=true).entries.length(),
+    1,
+  )
+  write_blind_path_test_file(
+    set, "plan\tanswer_a\tanswer_b\nplan.tsv\ta\tb\nother.tsv\tc\td\n",
+  )
   write_blind_path_test_file(
     dir + "/other-ref.tsv",
-    read_utf8(dir + "/reference.tsv").replace_all(old="T7", new="T8"),
+    converted.replace_all(old="T7", new="T8"),
   )
   write_blind_path_test_file(
     dir + "/copy.txt",
@@ -236,7 +255,8 @@ test "reject a headerless reference row in either prompt without flagging isolat
     let original = read_utf8(path)
     for
       text in [
-        "T7\t庚\t2\t未测\tmm", "T7\t辛\t1\t1.2\tcm\t4\t复测 1：1.2 cm",
+        "T7\t庚\t2\t未测\tmm", "T7\t辛\t1\t1.2\tcm\t4\t复测 1：1.2 cm", "T7\t辛\t1\t12\tmm",
+        "T7\t辛\t1\t12000.0\tum", "T7\t庚\t1\t-0.00\tcm", "T7\t庚\t2\tnull\tum",
       ] {
       write_blind_path_test_file(path, original + "\n" + text + "\nend")
       let message = try {
@@ -247,9 +267,28 @@ test "reject a headerless reference row in either prompt without flagging isolat
       }
       assert_true(message.contains("reference data"))
     }
-    write_blind_path_test_file(path, original + "例 1.2 cm")
+    write_blind_path_test_file(
+      path,
+      original + "例 1.2 cm\nT7\t辛\t1\t12.0000000000000001\tmm",
+    )
     assert_eq(load_blind_cohort(split, set).entries.length(), 1)
   }
+}
+
+///|
+test "converted answer in the source also blocks a blind request" {
+  let dir = setup_blind_path_test()
+  let set = dir + "/set.tsv"
+  blind_path_test_plan(set, "a", "b")
+  let path = dir + "/source.txt"
+  write_blind_path_test_file(path, read_utf8(path) + "\nT7\t辛\t1\t12e0\tmm")
+  let msg = try {
+    ignore(load_blind_cohort(dir + "/splits.tsv", set))
+    abort("converted source row accepted")
+  } catch {
+    InvalidAnswer(message) => message
+  }
+  assert_true(msg.contains("reference data"))
 }
 
 ///|

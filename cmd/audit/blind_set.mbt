@@ -71,7 +71,7 @@ fn load_blind_cohort(
     source_lines[digest] = i + 1
     if reference_lines.get(trial.reference_identity) is Some(previous) {
       raise InvalidAnswer(
-        "\{at}: same keyed reference records as line \{previous}; select one representative per source group",
+        "\{at}: same keyed reference records as line \{previous} across groups; merge related groups or exclude duplicates and select one representative total",
       )
     }
     reference_lines[trial.reference_identity] = i + 1
