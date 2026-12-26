@@ -98,7 +98,7 @@ pub fn Evaluation::pair_key_changes_json(
   a : Evaluation,
   b : Evaluation,
 ) -> Json {
-  let (fixed, regressed) = changes(a, b)
+  let (fixed, regressed, _, _) = changes(a, b)
   let a_findings = a.findings_by_key()
   let b_findings = b.findings_by_key()
   let describe = fn(key : String) {
@@ -139,7 +139,7 @@ pub fn compare_batch_json(trials : Array[Trial]) -> Json raise AuditError {
   let (results, a_total, b_total) = evaluate_batch(trials)
   let entries = results.map(fn(result) {
     let (id, a, b) = result
-    let (fixed, regressed) = changes(a, b)
+    let (fixed, regressed, removed, added) = changes(a, b)
     Json::object({
       "trial_id": Json::string(id),
       "a": a.as_json(),
@@ -149,6 +149,8 @@ pub fn compare_batch_json(trials : Array[Trial]) -> Json raise AuditError {
       ),
       "fixed_keys": Json::array(fixed.map(Json::string)),
       "regressed_keys": Json::array(regressed.map(Json::string)),
+      "extra_removed": Json::array(removed.map(Json::string)),
+      "extra_added": Json::array(added.map(Json::string)),
     })
   })
   Json::object({

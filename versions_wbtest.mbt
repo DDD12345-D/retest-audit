@@ -28,5 +28,10 @@ test "key accuracy separates finding count, extra keys and missing values" {
   assert_true(checked.report.contains("UNMEASURED_AS_ZERO P/A/2"))
   assert_true(checked.report.contains("INVENTED_MEASUREMENT P/A/7"))
   let worse = compare_versions(source, reference, reference, answer)
-  assert_true(worse.contains("REGRESSED P/A/8"))
+  assert_true(worse.contains("EXTRA_ADDED P/A/8"))
+  assert_false(worse.contains("REGRESSED P/A/8"))
+  let better = compare_versions(source, reference, answer, reference)
+  assert_true(better.contains("EXTRA_REMOVED P/A/8"))
+  assert_false(better.contains("FIXED P/A/8"))
+  assert_true(better.contains("FIXED P/A/1"))
 }

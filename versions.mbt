@@ -24,12 +24,18 @@ fn render_pair(a : Evaluation, b : Evaluation) -> String {
     b.score.line("B"),
     "DELTA correct=\{delta} denominator=\{a.score.reference_keys}",
   ]
-  let (fixed, regressed) = changes(a, b)
+  let (fixed, regressed, removed, added) = changes(a, b)
   for key in fixed {
     output.push("FIXED \{key}")
   }
   for key in regressed {
     output.push("REGRESSED \{key}")
+  }
+  for key in removed {
+    output.push("EXTRA_REMOVED \{key}")
+  }
+  for key in added {
+    output.push("EXTRA_ADDED \{key}")
   }
   output.push("DETAIL A")
   output.push(a.report)
@@ -39,7 +45,10 @@ fn render_pair(a : Evaluation, b : Evaluation) -> String {
 }
 
 ///|
-fn changes(a : Evaluation, b : Evaluation) -> (Array[String], Array[String]) {
+fn changes(
+  a : Evaluation,
+  b : Evaluation,
+) -> (Array[String], Array[String], Array[String], Array[String]) {
   let a_keys : Map[String, Bool] = Map([])
   let b_keys : Map[String, Bool] = Map([])
   for key in a.bad_keys {
@@ -48,8 +57,23 @@ fn changes(a : Evaluation, b : Evaluation) -> (Array[String], Array[String]) {
   for key in b.bad_keys {
     b_keys[key] = true
   }
+  let extras : Map[String, Bool] = Map([])
+  for f in a.findings {
+    if f.expected is None {
+      extras[f.key] = true
+    }
+  }
+  for f in b.findings {
+    if f.expected is None {
+      extras[f.key] = true
+    }
+  }
+  let gone = a.bad_keys.filter(fn(key) { b_keys.get(key) is None })
+  let new_errors = b.bad_keys.filter(fn(key) { a_keys.get(key) is None })
   (
-    a.bad_keys.filter(fn(key) { b_keys.get(key) is None }),
-    b.bad_keys.filter(fn(key) { a_keys.get(key) is None }),
+    gone.filter(fn(key) { extras.get(key) is None }),
+    new_errors.filter(fn(key) { extras.get(key) is None }),
+    gone.filter(fn(key) { extras.get(key) is Some(_) }),
+    new_errors.filter(fn(key) { extras.get(key) is Some(_) }),
   )
 }

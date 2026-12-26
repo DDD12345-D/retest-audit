@@ -22,8 +22,8 @@ SCORE B correct=4/4 issues=0 bad_keys=0 bad_reference_keys=0 extra_keys=0 correc
 DELTA correct=3 denominator=4
 FIXED 3/丁/1
 FIXED 3/丁/2
-FIXED 3/丁/3
 FIXED 3/丙/2
+EXTRA_REMOVED 3/丁/3
 DETAIL A
 DUPLICATE_KEY 3/丁/1 count=2 | line=4 | 零件3，检验员丁，第1次：19 mm。
 MISSING_ROW 3/丁/2 expected=20 mm | line=5 | 零件3，检验员丁，第2次：20 mm。
