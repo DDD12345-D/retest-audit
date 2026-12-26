@@ -171,6 +171,9 @@ test "interaction reports underflow instead of silently returning zero" {
       Err(issue) => issue.as_json().stringify()
     }
     assert_true(diagnostic.contains(code))
+    if code == "CELL_TOTAL_OUT_OF_RANGE" {
+      assert_true(diagnostic.contains("four_cell_contrast_total"))
+    }
   }
 }
 

@@ -12,7 +12,8 @@ test "missing slots preserve diagnostics without claiming complete usage or link
   write_blind_path_test_file(
     usage, "call_id\ttrial_id\tvariant\tstatus\tretry_of\tinput_tokens\toutput_tokens\n",
   )
-  let (_, ledger_ok) = blind_usage_report(cohort, freeze, usage)
+  let (empty_ledger, ledger_ok) = blind_usage_report(cohort, freeze, usage)
+  assert_true(empty_ledger.contains("EMPTY_USAGE_LEDGER"))
   assert_true(ledger_ok)
   for n in 0..<3 {
     if n > 0 {

@@ -234,6 +234,9 @@ fn blind_usage_report(
     "b": usage_by_variant(calls, "b"),
     "calls": Json::array(calls.map(fn(call) { call.as_json() })),
   }
+  if calls.is_empty() {
+    fields["warning"] = Json::string("EMPTY_USAGE_LEDGER")
+  }
   if report is Some(path) {
     let score = read_verified_blind_score(cohort, freeze_path, path)
     if score.freeze_sha256 != Json::string(freeze.sha256) {
