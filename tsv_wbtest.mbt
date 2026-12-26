@@ -107,3 +107,30 @@ test "split declarations reject a bare CR at either end of a row" {
     assert_true(diagnostic.contains("line 2"))
   }
 }
+
+///|
+test "reject whitespace-only identifiers in both input formats" {
+  for col in 0..<3 {
+    let keys = ["P", "Q", "1"]
+    keys[col] = "   "
+    let tsv = "part\toperator\trepeat\tvalue\tunit\n" +
+      keys.join("\t") +
+      "\t1\tmm"
+    let json = "{\"schema_version\":1,\"records\":[{\"part\":\"\{keys[0]}\",\"operator\":\"\{keys[1]}\",\"repeat\":\"\{keys[2]}\",\"value\":1,\"unit\":\"mm\"}]}"
+    for raw in [false, true] {
+      let rejected = try {
+        ignore(
+          if raw {
+            parse_json_answer(json)
+          } else {
+            parse_table(tsv, reference=false)
+          },
+        )
+        false
+      } catch {
+        InvalidInput(_) => true
+      }
+      assert_true(rejected)
+    }
+  }
+}

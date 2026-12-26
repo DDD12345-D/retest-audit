@@ -17,12 +17,15 @@ fn contains_answer(text : String, row : @ledger.Row, identity : String) -> Bool 
   if !text.contains(prefix) {
     return false
   }
-  for i, tail in text.split(prefix).collect() {
-    if i == 0 {
-      continue
+  // Check complete TSV records. A different part can end in the same ID.
+  for raw_line in text.split("\n") {
+    let line = if raw_line.has_prefix(prefix) {
+      raw_line
+    } else {
+      raw_line.trim()
     }
-    let line = tail.split("\n").collect()[0]
-    let fields = line.split("\t").collect()
+    guard line.strip_prefix(prefix) is Some(tail) else { continue }
+    let fields = tail.split("\t").collect()
     if fields.length() < 2 {
       continue
     }
@@ -30,7 +33,7 @@ fn contains_answer(text : String, row : @ledger.Row, identity : String) -> Bool 
     let value = if raw == "null" { "未测" } else { raw }
     let unit = fields[1].trim()
     for u in ["mm", "cm", "um"] {
-      if !unit.has_prefix(u) {
+      if unit != u {
         continue
       }
       let candidate = @ledger.parse_table(

@@ -267,6 +267,10 @@ test "reject a headerless reference row in either prompt without flagging isolat
       }
       assert_true(message.contains("reference data"))
     }
+    for example in ["XT7\t辛\t1\t12\tmm", "T7\t辛\t1\t12\tmmx"] {
+      write_blind_path_test_file(path, original + "\n" + example)
+      ignore(load_blind_cohort(split, set))
+    }
     write_blind_path_test_file(
       path,
       original + "例 1.2 cm\nT7\t辛\t1\t12.0000000000000001\tmm",
