@@ -1,6 +1,8 @@
 ///|
 test "missing slots preserve diagnostics without claiming complete usage or links" {
-  let dir = setup_blind_path_test() + "/"
+  let root = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(root)
+  let dir = root + "/"
   blind_path_test_plan(dir + "set.tsv", "a.json", "b.json")
   let cohort = load_blind_cohort(dir + "splits.tsv", dir + "set.tsv")
   let freeze = dir + "freeze.json"
@@ -53,7 +55,9 @@ test "partial cohort keeps verified attempts, paired usage and missing link coun
   let (data, complete) = blind_usage_report(cohort, freeze, usage, report~)
   assert_false(complete)
   assert_true(data.contains("\"known_total\":\"350\""))
-  let dir = setup_blind_path_test() + "/"
+  let root = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(root)
+  let dir = root + "/"
   let request = dir + "request"
   write_blind_path_test_file(
     request,
@@ -111,7 +115,9 @@ test "archived holdout and current seal agree and a modified seal fails" {
   let manifest = f + "answer.tsv"
   let legacy = holdout_seal(splits, manifest, receipt=f + "seal.json")
   let seal = holdout_seal(splits, manifest)
-  let receipt = setup_blind_path_test() + "/seal.json"
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let receipt = dir + "/seal.json"
   write_blind_path_test_file(receipt, seal)
   assert_eq(holdout_seal(splits, manifest, receipt~), legacy)
   write_blind_path_test_file(

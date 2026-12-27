@@ -3,16 +3,33 @@ extern "js" fn blind_path_test_is_windows() -> Bool =
   #| () => process.platform === "win32"
 
 ///|
-extern "js" fn setup_blind_path_test() -> String =
-  #| () => {
+extern "js" fn create_blind_path_fixture(with_link : Bool) -> String =
+  #| (withLink) => {
   #|   const fs = require("node:fs");
   #|   const path = require("node:path");
-  #|   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "retest-paths-"));
-  #|   for (const name of ["splits.tsv", "plan.tsv", "source.txt", "reference.tsv", "prompt-a.txt", "prompt-b.txt"])
-  #|     fs.copyFileSync(path.join("fixtures", "blind", name), path.join(dir, name));
-  #|   fs.mkdirSync(path.join(dir, "answers"));
-  #|   fs.symlinkSync(path.join(dir, "answers"), path.join(dir, "linked"), process.platform === "win32" ? "junction" : "dir");
-  #|   return dir;
+  #|   const root = path.resolve("_build", "blind-path-tests");
+  #|   fs.mkdirSync(root, { recursive: true });
+  #|   const dir = fs.mkdtempSync(path.join(root, "case-"));
+  #|   try {
+  #|     for (const name of ["splits.tsv", "plan.tsv", "source.txt", "reference.tsv", "prompt-a.txt", "prompt-b.txt"])
+  #|       fs.copyFileSync(path.join("fixtures", "blind", name), path.join(dir, name));
+  #|     fs.mkdirSync(path.join(dir, "answers"));
+  #|     if (withLink)
+  #|       fs.symlinkSync(path.join(dir, "answers"), path.join(dir, "linked"), process.platform === "win32" ? "junction" : "dir");
+  #|     return dir;
+  #|   } catch (err) {
+  #|     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  #|     throw err;
+  #|   }
+  #| }
+
+///|
+extern "js" fn drop_blind_path_fixture(dir : String) -> Unit =
+  #| (dir) => {
+  #|   const path = require("node:path");
+  #|   if (path.dirname(dir) !== path.resolve("_build", "blind-path-tests") || !/^case-[a-zA-Z0-9]{6}$/.test(path.basename(dir)))
+  #|     throw new Error("unexpected test directory");
+  #|   require("node:fs").rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   #| }
 
 ///|
@@ -51,9 +68,23 @@ fn assert_duplicate_blind_paths(splits : String, plan : String) -> Unit raise {
 }
 
 ///|
+test "independent blind fixtures keep same-named answers separate" {
+  let left = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(left)
+  let right = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(right)
+  let suffix = "/answers/response.json"
+  write_blind_path_test_file(left + suffix, "[]")
+  write_blind_path_test_file(right + suffix, "{}")
+  assert_eq(read_utf8(left + suffix), "[]")
+  assert_eq(read_utf8(right + suffix), "{}")
+}
+
+///|
 test "blind plans reject Windows case aliases before any answer is supplied" {
   guard blind_path_test_is_windows() else { return }
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let plan = dir + "/set.tsv"
   let splits = dir + "/splits.tsv"
   blind_path_test_plan(plan, "answers/arrived.json", "answers/ARRIVED.JSON")
@@ -67,7 +98,8 @@ test "blind plans reject Windows case aliases before any answer is supplied" {
 
 ///|
 test "blind plans resolve paths through an alias of an existing parent" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(true)
+  defer drop_blind_path_fixture(dir)
   let plan = dir + "/set.tsv"
   blind_path_test_plan(
     plan, "answers/future/answer.json", "linked/future/answer.json",
@@ -77,7 +109,8 @@ test "blind plans resolve paths through an alias of an existing parent" {
 
 ///|
 test "single blind score and replay distinguish file identity from identical bytes" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(true)
+  defer drop_blind_path_fixture(dir)
   let split = dir + "/splits.tsv"
   let trial = load_blind_trial(
     split,
@@ -119,7 +152,8 @@ test "single blind score and replay distinguish file identity from identical byt
 
 ///|
 test "reject a reference used as a prompt, including aliases and pasted copies" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let split = dir + "/splits.tsv"
   let plan = dir + "/plan.tsv"
   let set = dir + "/set.tsv"
@@ -163,7 +197,8 @@ test "reject a reference used as a prompt, including aliases and pasted copies" 
 
 ///|
 test "renaming a trial and group cannot count its source twice" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let split = dir + "/splits.tsv"
   let set = dir + "/set.tsv"
   let plan = read_utf8(dir + "/plan.tsv")
@@ -246,7 +281,8 @@ test "renaming a trial and group cannot count its source twice" {
 
 ///|
 test "reject a headerless reference row in either prompt without flagging isolated readings" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let split = dir + "/splits.tsv"
   let set = dir + "/set.tsv"
   blind_path_test_plan(set, "a.json", "b.json")
@@ -281,7 +317,8 @@ test "reject a headerless reference row in either prompt without flagging isolat
 
 ///|
 test "converted answer in the source also blocks a blind request" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let set = dir + "/set.tsv"
   blind_path_test_plan(set, "a", "b")
   let path = dir + "/source.txt"
@@ -297,7 +334,8 @@ test "converted answer in the source also blocks a blind request" {
 
 ///|
 test "blind scoring accepts separate identical files and rejects a late hard link" {
-  let dir = setup_blind_path_test()
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
   let plan = dir + "/set.tsv"
   let splits = dir + "/splits.tsv"
   let freeze_file = dir + "/freeze.json"
