@@ -51,7 +51,7 @@ fn make_row(
   location : String,
 ) -> Row raise AuditError {
   for key in [part, operator, repeat] {
-    if key.is_blank() ||
+    if key.iter().all(Char::is_whitespace) ||
       key.contains("/") ||
       key.contains("|") ||
       key.contains("\r") ||

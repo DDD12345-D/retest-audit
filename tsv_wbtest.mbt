@@ -109,28 +109,40 @@ test "split declarations reject a bare CR at either end of a row" {
 }
 
 ///|
-test "reject whitespace-only identifiers in both input formats" {
+test "reject blank identifiers without trimming meaningful keys" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
   for col in 0..<3 {
     let keys = ["P", "Q", "1"]
-    keys[col] = "   "
-    let tsv = "part\toperator\trepeat\tvalue\tunit\n" +
-      keys.join("\t") +
-      "\t1\tmm"
-    let json = "{\"schema_version\":1,\"records\":[{\"part\":\"\{keys[0]}\",\"operator\":\"\{keys[1]}\",\"repeat\":\"\{keys[2]}\",\"value\":1,\"unit\":\"mm\"}]}"
-    for raw in [false, true] {
-      let rejected = try {
-        ignore(
-          if raw {
-            parse_json_answer(json)
-          } else {
-            parse_table(tsv, reference=false)
-          },
-        )
-        false
-      } catch {
-        InvalidInput(_) => true
+    for blank in ["", "   ", "\u{00A0}", "\u{3000}", " \u{2009}\u{202F}"] {
+      for valid in [false, true] {
+        keys[col] = if valid { blank + "甲" + blank } else { blank }
+        let body = keys.join("\t") + "\t1\tmm"
+        let json = "{\"schema_version\":1,\"records\":[{\"part\":\"\{keys[0]}\",\"operator\":\"\{keys[1]}\",\"repeat\":\"\{keys[2]}\",\"value\":1,\"unit\":\"mm\"}]}"
+        for format in 0..<3 {
+          let rows = try {
+            match format {
+              0 =>
+                parse_table(
+                  "\{header}\tsource_line\n\{body}\t1",
+                  reference=true,
+                )
+              1 => parse_table("\{header}\n\{body}", reference=false)
+              _ => parse_json_answer(json)
+            }
+          } catch {
+            InvalidInput(message) => {
+              assert_false(valid)
+              assert_true(message.contains("invalid key"))
+              continue
+            }
+          }
+          assert_true(valid)
+          assert_eq(rows.length(), 1)
+          assert_eq(rows[0].part, keys[0])
+          assert_eq(rows[0].operator, keys[1])
+          assert_eq(rows[0].repeat, keys[2])
+        }
       }
-      assert_true(rejected)
     }
   }
 }
