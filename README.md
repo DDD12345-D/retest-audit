@@ -6,20 +6,38 @@
 
 ## 安装和版本
 
-本页对应 0.1.2 维护版。与 0.1.1 相比，纯空白键会被拒绝，冻结检查按完整零件号和单位匹配。比较两份答卷时，只有核准键的变化计入修复与新错，额外键的增删另列。空用量台账会返回警告，极小读数的范围诊断会标明四格差分口径。详见[迁移说明](CHANGELOG.md)。
+本页对应 0.1.3。构建与测试使用 MoonBit RC3。评分、报告字段和历史档案格式与 0.1.2 保持一致。更早版本的字段变动见[迁移说明](CHANGELOG.md)。
 
 [Mooncakes 模块](https://mooncakes.io/docs/DDD12345-D/retest-audit) 提供库安装。在消费项目的模块根目录执行：
 
 ```sh
 moon update
-moon add DDD12345-D/retest-audit@0.1.2
+moon add DDD12345-D/retest-audit@0.1.3
 ```
 
 在使用该库的 `moon.pkg` 中添加 `import { "DDD12345-D/retest-audit" @audit, }`。库可在 JS 和 Wasm 使用，[消费示例](docs/命令参考.md)演示如何调用 `@audit.evaluate`。离线 CLI 使用 JS 和 Node.js，请从源码根目录运行。
 
 从 0.1.0 升级时，注意 0.1.1 的批量关联检查和附评分报告的用量查询在配对不完整时会保留报告并退出 2。单次调用关联成功不代表整批完成。请检查评分报告的 `complete` 是否等于 `planned`。
 
-从源码或解包后的模块根目录运行。下列命令使用 Bash、MoonBit `1.0.0-rc1+3c0520448` 和 Node.js `24.21.0`，可离线执行。
+下列示例从源码或解包后的模块根目录运行，使用 MoonBit `1.0.0-rc3+59b6157b9` 和 Node.js `24.21.0`，可离线执行。完整检查见[命令参考](docs/命令参考.md)和 [CI](https://github.com/DDD12345-D/retest-audit/actions/workflows/ci.yml)。
+
+## 一条核准记录，为什么满分还有问题？
+
+原文只记录了第 1 次复测，读数是 12 mm。答卷把它写成了等价的 1.2 cm，又多写了第 2 次复测。运行[最小示例](examples/extra_record/main.mbt)查看差异。
+
+```sh
+moon run --frozen --target js examples/extra_record
+moon run --frozen --target wasm examples/extra_record
+```
+
+两个后端都应输出
+
+```text
+correct=1/1 unit_equivalent=1 extra_keys=1
+EVIDENCE P1/Q1/1 | line=1 | P1 Q1 repeat 1: 12 mm
+```
+
+正确率的分母只含核准键。多写的一条记录单列在 `extra_keys`，交付时要同时核对这两项。第二行给出了第 1 次复测的核准依据。
 
 ## 已有一份转录，核对差异
 
@@ -74,7 +92,7 @@ printf '%s\n' "$run"
 
 ## 如何解读 107、108 的重放结果
 
-[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 和 0.1.2 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
+[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 至 0.1.3 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
 
 原档案中“独立留出”和“收答前人工核准”沿用当时的操作者记录，复核时请注意以下证据边界：
 
