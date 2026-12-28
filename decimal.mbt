@@ -58,11 +58,18 @@ fn decimal_abs_compare(a : DecimalReading, b : DecimalReading) -> Int32 {
   if order != 0 {
     return order
   }
-  a
-  .digits()
-  .trim_end(char_set="0")
-  .to_owned()
-  .compare(b.digits().trim_end(char_set="0").to_owned())
+  // Equal orders align the leading digits. Compare by place value,
+  // treating missing trailing digits as zeros, without expanding exponents.
+  let left = a.digits()
+  let right = b.digits()
+  for i in 0..<left.length().max(right.length()) {
+    let x = if i < left.length() { left[i] } else { '0' }
+    let y = if i < right.length() { right[i] } else { '0' }
+    if x != y {
+      return x.compare(y)
+    }
+  }
+  0
 }
 
 ///|

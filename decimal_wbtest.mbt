@@ -5,6 +5,14 @@ test "decimal scoring agrees for TSV and raw JSON at tolerance boundaries" {
     ("1", "1.000000001", "mm", None),
     ("1", "1.0000000009999999999999", "mm", None),
     ("1", "1.0000000010000000000001", "mm", Some("VALUE_MISMATCH")),
+    ("1.5e-9", "1.5e-10", "mm", Some("VALUE_MISMATCH")),
+    ("1.5e-10", "1.5e-9", "mm", Some("VALUE_MISMATCH")),
+    ("1.11e-9", "2e-10", "mm", None),
+    ("2e-10", "1.11e-9", "mm", None),
+    ("-1.5e-9", "-1.5e-7", "um", Some("VALUE_MISMATCH")),
+    ("-1.11e-9", "-2e-11", "cm", None),
+    ("1.1500e-9", "1.5e-10", "mm", None),
+    ("1.15000000000000000001e-9", "1.5e-10", "mm", Some("VALUE_MISMATCH")),
     ("10000000.03", "1000000.003", "cm", None),
     ("0.001", "1E+0", "um", None),
     ("9007199254740992", "9007199254740993", "mm", Some("VALUE_MISMATCH")),
@@ -38,6 +46,21 @@ test "decimal scoring agrees for TSV and raw JSON at tolerance boundaries" {
         .contains("\"actual\":{\"value\":9007199254740993"),
       )
       assert_true(result.report.contains("got=9007199254740993 mm"))
+    }
+  }
+}
+
+///|
+test "decimal tolerance matches integer distances at a scale of 1e-12 mm" {
+  // One tick is 1e-12 mm, so a distance of exactly 1000 ticks still scores.
+  let ticks = [
+    -1500, -1110, -1000, -200, -150, -1, 0, 1, 150, 200, 1000, 1110, 1500,
+  ]
+  for x in ticks {
+    let a = parse_decimal_reading("\{x}e-12")
+    for y in ticks {
+      let b = parse_decimal_reading("\{y}e-12")
+      assert_eq(exceeds_mm_tolerance(a, b), (x - y).abs() > 1000)
     }
   }
 }
