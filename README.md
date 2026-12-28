@@ -2,6 +2,10 @@
 
 用 MoonBit 核对质检复测记录的转录答卷。准备原文和人工核准表，工具按零件、检验员和复测编号对账，指出错配及原文位置。下方快速上手使用合成样例。
 
+[下载复测对账演示](https://raw.githubusercontent.com/DDD12345-D/retest-audit/main/.github/demo/retest-audit-0.1.5-zh.mp4)（0.1.5，1 分 32 秒，MP4，中文合成旁白） · [字幕](https://github.com/DDD12345-D/retest-audit/blob/main/.github/demo/retest-audit-0.1.5-zh.srt)
+
+八个读数都在，为什么只对了四个？跟着演示从差异清单查回原文，看看两名检验员的读数互换后，交互均方为什么会从 8 变成 32 mm²。
+
 项目的原创代码、文档和自创合成样例均采用 [MIT 许可证](LICENSE)。
 
 ## 安装和版本
