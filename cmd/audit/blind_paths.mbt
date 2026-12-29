@@ -3,8 +3,17 @@ extern "js" fn blind_answer_keys(file : String) -> FixedArray[String] =
   #| (file) => {
   #|   const fs = require("node:fs");
   #|   const path = require("node:path");
-  #|   const nameKey = (name) =>
-  #|     "path:" + (process.platform === "win32" ? name.toLowerCase() : name);
+  #|   const nameKey = (name) => {
+  #|     if (process.platform !== "win32") return "path:" + name;
+  #|     // Fold each code point independently: a final Σ must still match σ.
+  #|     // Keep expanding mappings such as İ distinct from i + combining dot.
+  #|     let key = "path:";
+  #|     for (const ch of name) {
+  #|       const lower = ch.toLowerCase();
+  #|       key += lower.length === ch.length ? lower : ch;
+  #|     }
+  #|     return key;
+  #|   };
   #|   const keys = [nameKey(file)];
   #|
   #|   // Resolve existing parent directories even before the answer arrives.

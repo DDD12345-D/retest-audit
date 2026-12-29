@@ -97,6 +97,42 @@ test "blind plans reject Windows case aliases before any answer is supplied" {
 }
 
 ///|
+test "empty slots compare Windows case one character at a time" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let set = dir + "/set.tsv"
+  let splits = dir + "/splits.tsv"
+  for
+    (a, b, conflict) in [
+      ("idΣ", "idσ", true),
+      ("idΣ", "idσ/next", true),
+      ("idΣ/a", "idσ/a", true),
+      ("idΣ/a", "idσ/b", false),
+      ("idΣ", "idς", false),
+      ("\u{0130}.json", "i\u{0307}.json", false),
+      ("straße", "STRASSE", false),
+      ("ﬁle", "file", false),
+    ] {
+    for (left, right) in [(a, b), (b, a)] {
+      blind_path_test_plan(set, "answers/" + left, "answers/" + right)
+      let result = Ok(load_blind_cohort(splits, set, require_empty=true)) catch {
+        InvalidAnswer(message) => Err(message)
+      }
+      if conflict && blind_path_test_is_windows() {
+        guard result is Err(message) else { fail("case alias accepted") }
+        assert_true(
+          message.contains("answer paths must be unique") ||
+          message.contains("cannot contain another slot"),
+        )
+      } else {
+        guard result is Ok(cohort) else { fail("distinct slots rejected") }
+        assert_eq(cohort.freeze, load_blind_cohort(splits, set).freeze)
+      }
+    }
+  }
+}
+
+///|
 test "empty answer slots cannot require one path as both a file and a directory" {
   let dir = create_blind_path_fixture(false)
   defer drop_blind_path_fixture(dir)
