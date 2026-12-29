@@ -316,6 +316,49 @@ test "reject a headerless reference row in either prompt without flagging isolat
 }
 
 ///|
+test "prompt screening preserves leading spaces in part IDs on every line" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let split = dir + "/splits.tsv"
+  let set = dir + "/set.tsv"
+  let reference = dir + "/reference.tsv"
+  let original = read_utf8(reference)
+  blind_path_test_plan(set, "a.json", "b.json")
+  for id in [" T7", "\u{3000}T7", "T7"] {
+    write_blind_path_test_file(
+      reference,
+      original.replace_all(old="T7\t", new=id + "\t"),
+    )
+    for name in ["prompt-a.txt", "prompt-b.txt"] {
+      let path = dir + "/" + name
+      let prompt = read_utf8(path)
+      for
+        row in [
+          "\{id}\t辛\t1\t1.2\tcm",
+          "\u{FEFF}\{id}\t辛\t1\t12\tmm\r\nexample",
+          "example\n\{id}\t庚\t1\t0\tmm",
+        ] {
+        write_blind_path_test_file(path, row)
+        let msg = try {
+          ignore(load_blind_cohort(split, set, require_empty=true))
+          abort("reference row accepted")
+        } catch {
+          InvalidAnswer(message) => message
+        }
+        assert_true(msg.contains("reference data"))
+      }
+      let other = if id == "T7" { " T7" } else { "T7" }
+      write_blind_path_test_file(
+        path,
+        "\{other}\t辛\t1\t12\tmm\n\{id}\t辛\t1\t13\tmm",
+      )
+      assert_eq(load_blind_cohort(split, set).entries.length(), 1)
+      write_blind_path_test_file(path, prompt)
+    }
+  }
+}
+
+///|
 test "converted answer in the source also blocks a blind request" {
   let dir = create_blind_path_fixture(false)
   defer drop_blind_path_fixture(dir)

@@ -17,13 +17,8 @@ fn contains_answer(text : String, row : @ledger.Row, identity : String) -> Bool 
   if !text.contains(prefix) {
     return false
   }
-  // Check complete TSV records. A different part can end in the same ID.
-  for raw_line in text.split("\n") {
-    let line = if raw_line.has_prefix(prefix) {
-      raw_line
-    } else {
-      raw_line.trim()
-    }
+  // Leading whitespace belongs to the part ID, even on the first line.
+  for line in text.split("\n") {
     guard line.strip_prefix(prefix) is Some(tail) else { continue }
     let fields = tail.split("\t").collect()
     if fields.length() < 2 {
@@ -123,14 +118,16 @@ fn load_blind_trial(
   // Check the actual export text too, including copied tables and pasted TSV.
   // These checks never change the bytes used for hashing or export.
   let table = normalized_input(reference.content).trim().to_owned()
-  let a = normalized_input(prompts.0.content).trim().to_owned()
-  let b = normalized_input(prompts.1.content).trim().to_owned()
-  if a.contains(table) ||
-    b.contains(table) ||
-    normalized_input(source.content).contains(table) {
+  let a = normalized_input(prompts.0.content)
+  let b = normalized_input(prompts.1.content)
+  let source_text = normalized_input(source.content)
+  if a.contains(table) || b.contains(table) || source_text.contains(table) {
     raise InvalidAnswer("blind request input contains the reference table")
   }
-  if a.is_empty() || b.is_empty() || a == b {
+  // Only prompt identity and emptiness ignore surrounding whitespace.
+  let label_a = a.trim()
+  let label_b = b.trim()
+  if label_a.is_empty() || label_b.is_empty() || label_a == label_b {
     raise InvalidAnswer("blind plan requires two distinct nonempty prompts")
   }
   let rows = try {
@@ -143,7 +140,6 @@ fn load_blind_trial(
   // Exclude line numbers and quotations so moving the evidence does not
   // turn the same set of keyed measurements into an independent replicate.
   let records : Array[String] = []
-  let source_text = normalized_input(source.content)
   for i, row in rows {
     let record = row.exact_identity()
     if contains_answer(a, row, record) ||
