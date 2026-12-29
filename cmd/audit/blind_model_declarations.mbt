@@ -28,7 +28,9 @@ fn ModelDeclaration::as_json(self : ModelDeclaration) -> Json {
 
 ///|
 fn model_value_known(value : String) -> Bool {
-  value != "unknown" && value != "not_applicable" && !value.is_blank()
+  value != "unknown" &&
+  value != "not_applicable" &&
+  !invalid_required_field(value)
 }
 
 ///|

@@ -24,6 +24,36 @@ test "evidence checks line bounds, empty lines and literal quote" {
 }
 
 ///|
+test "a Unicode blank cannot serve as a source line or literal quotation" {
+  let header = "part\toperator\trepeat\tvalue\tunit\tsource_line"
+  let row = "\nP\tA\t1\t42\tmm\t2"
+  let plain = parse_table(header + row, reference=true)
+  let quoted = header + "\tsource_quote" + row + "\t"
+  for pad in ["\u{00A0}", " \u{3000}", "\u{0085}\u{202F}", "\u{205F}"] {
+    let line = Ok(validate_reference("title\n" + pad + "\r\n42", plain)) catch {
+      e => Err(e)
+    }
+    assert_true(line is Err(InvalidInput("invalid source line for P/A/1")))
+    let quote = Ok(parse_table(quoted + pad, reference=true)) catch {
+      e => Err(e)
+    }
+    assert_true(
+      quote is Err(InvalidInput("TSV line 2: expected a nonempty source_quote")),
+    )
+    let literal = pad + "42" + pad
+    let rows = parse_table(quoted + literal, reference=true)
+    assert_eq(
+      show_evidence("title\n" + literal, rows, "P/A/1"),
+      "EVIDENCE P/A/1 | line=2 | " + literal,
+    )
+    let missing = Ok(validate_reference("title\n42", rows)) catch {
+      e => Err(e)
+    }
+    assert_true(missing is Err(_))
+  }
+}
+
+///|
 test "quoted evidence preserves trailing whitespace with LF or CRLF" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   let rows = parse_table(

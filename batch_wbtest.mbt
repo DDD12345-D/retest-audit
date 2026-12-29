@@ -22,7 +22,12 @@ test "batch rejects empty and duplicated trial IDs" {
 ///|
 test "batch ids reject control delimiters and blank IDs" {
   validate_batch_trial_id("trial entry")
-  for id in ["", " ", "trial\rentry", "\rtrial", "trial\nentry", "trial\tentry"] {
+  validate_batch_trial_id("\u{3000}trial entry\u{00A0}")
+  for
+    id in [
+      "", " ", "\u{00A0}", " \u{3000}\u{2002}", "trial\rentry", "\rtrial", "trial\nentry",
+      "trial\tentry",
+    ] {
     let diagnostic = try {
       validate_batch_trial_id(id)
       abort("invalid batch id accepted")

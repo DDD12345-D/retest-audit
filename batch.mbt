@@ -10,7 +10,7 @@ pub(all) struct Trial {
 ///|
 /// Check the trial identifier used in batches and their manifests.
 pub fn validate_batch_trial_id(id : String) -> Unit raise AuditError {
-  if id.is_blank() ||
+  if id.iter().all(Char::is_whitespace) ||
     id.contains("\n") ||
     id.contains("\r") ||
     id.contains("\t") {

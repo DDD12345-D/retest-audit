@@ -61,9 +61,7 @@ fn replay_slot_link(
 ) -> Unit raise AnswerError {
   guard fields is [link, usage, request, metadata, receipt] &&
     !fields.any(fn(field) {
-      field.is_blank() ||
-      field != field.trim().to_owned() ||
-      is_absolute_file(field)
+      invalid_required_field(field) || is_absolute_file(field)
     }) else {
     raise InvalidAnswer("expected five nonempty relative artifact paths")
   }

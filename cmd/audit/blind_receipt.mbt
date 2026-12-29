@@ -32,12 +32,7 @@ fn blind_response_receipt(
   }
   let fields = row.split("\t").map(fn(field) { field.to_owned() }).collect()
   let columns = if header == base { 3 } else { 4 }
-  guard fields.length() == columns &&
-    !fields.any(fn(field) {
-      field.is_blank() ||
-      field != field.trim().to_owned() ||
-      field.contains("\r")
-    }) else {
+  guard fields.length() == columns && !fields.any(invalid_required_field) else {
     raise InvalidAnswer("response metadata values must be nonempty")
   }
   let response = read_file_with_sha256(

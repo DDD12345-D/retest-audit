@@ -220,6 +220,7 @@ test "renaming a trial and group cannot count its source twice" {
   for
     text in [
       source,
+      "\u{3000}" + source + "\u{00A0}",
       "\u{FEFF}" + source.replace_all(old="\n", new="\r\n") + "\n",
     ] {
     write_blind_path_test_file(dir + "/copy.txt", text)
@@ -313,6 +314,43 @@ test "reject a headerless reference row in either prompt without flagging isolat
     )
     assert_eq(load_blind_cohort(split, set).entries.length(), 1)
   }
+}
+
+///|
+test "blind prompts require distinct content beyond Unicode padding" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let set = dir + "/set.tsv"
+  let splits = dir + "/splits.tsv"
+  blind_path_test_plan(set, "a", "b")
+  let a = dir + "/prompt-a.txt"
+  let other = read_utf8(dir + "/prompt-b.txt")
+  for text in ["\u{3000}\u{00A0}", "\u{FEFF}\u{00A0}" + other + "\u{3000}"] {
+    write_blind_path_test_file(a, text)
+    let rejected = Ok(load_blind_cohort(splits, set)) catch {
+      error => Err(error)
+    }
+    assert_true(rejected is Err(InvalidAnswer(_)))
+  }
+  let original = "\u{3000}Ask for the measurement.\u{2002}"
+  write_blind_path_test_file(a, original)
+  let cohort = load_blind_cohort(splits, set)
+  assert_eq(cohort.entries[0].trial.prompts.0.content, original)
+  assert_eq(cohort.entries[0].trial.prompt_hashes.0, sha256_utf8(original))
+  let header = "call_id\ttrial_id\tvariant\tstatus\tretry_of\tinput_tokens\toutput_tokens\n"
+  let id = cohort.entries[0].trial.id
+  for call in ["\u{00A0}", "c\u{3000}", "\u{2009}c"] {
+    let usage = Ok(
+      load_blind_usage(cohort, header + "\{call}\t\{id}\ta\tsuccess\t\t1\t2"),
+    ) catch {
+      e => Err(e)
+    }
+    assert_true(usage is Err(InvalidAnswer(_)))
+  }
+  assert_eq(
+    load_blind_usage(cohort, header + "c\t\{id}\ta\tsuccess\t\t1\t2").length(),
+    1,
+  )
 }
 
 ///|

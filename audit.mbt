@@ -184,7 +184,7 @@ pub fn parse_table(
         }
       }
       if quoted {
-        if fields.length() != 7 || fields[6].is_blank() {
+        if fields.length() != 7 || fields[6].iter().all(Char::is_whitespace) {
           raise InvalidInput(
             "TSV line \{i + 1}: expected a nonempty source_quote",
           )
@@ -292,7 +292,7 @@ fn evidence_line(
   let key = row.key()
   if row.source_line < 1 ||
     row.source_line > lines.length() ||
-    lines[row.source_line - 1].trim().to_owned().is_empty() {
+    lines[row.source_line - 1].iter().all(Char::is_whitespace) {
     raise InvalidInput("invalid source line for \{key}")
   }
   let text = lines[row.source_line - 1].to_owned()

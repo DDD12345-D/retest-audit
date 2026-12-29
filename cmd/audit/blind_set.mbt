@@ -47,10 +47,7 @@ fn load_blind_cohort(
     let at = "blind set line \{i + 1}"
     guard fields is [plan, first, second] &&
       !fields.any(fn(field) {
-        field.is_blank() ||
-        field != field.trim().to_owned() ||
-        field.contains("\r") ||
-        is_absolute_file(field)
+        invalid_required_field(field) || is_absolute_file(field)
       }) else {
       raise InvalidAnswer("\{at}: expected three nonempty relative paths")
     }
@@ -64,7 +61,9 @@ fn load_blind_cohort(
     if ids.get(trial.id) is Some(_) || groups.get(trial.group) is Some(_) {
       raise InvalidAnswer("\{at}: repeated trial ID or source group")
     }
-    let digest = sha256_utf8(normalized_input(trial.source).trim().to_owned())
+    let digest = sha256_utf8(
+      normalized_input(trial.source).trim_by(Char::is_whitespace).to_owned(),
+    )
     if source_lines.get(digest) is Some(previous) {
       raise InvalidAnswer("\{at}: repeated source text from line \{previous}")
     }

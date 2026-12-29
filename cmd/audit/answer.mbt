@@ -49,7 +49,7 @@ fn read_saved_file(
   if result[0] != "" {
     raise InvalidAnswer("cannot read \{label} as UTF-8 (\{result[0]})")
   }
-  if result[1].is_blank() {
+  if result[1].iter().all(Char::is_whitespace) {
     raise InvalidAnswer("\{label} is empty")
   }
   { content: result[1], sha256: result[2], }
@@ -76,10 +76,7 @@ fn parse_answer_manifest(
       continue
     }
     let parts = line.split("\t").map(fn(s) { s.to_owned() }).collect()
-    if parts.length() != 2 ||
-      parts[1].is_blank() ||
-      parts[1] != parts[1].trim().to_owned() ||
-      parts[1].contains("\r") {
+    if parts.length() != 2 || invalid_required_field(parts[1]) {
       raise InvalidAnswer(
         "answer manifest line \{i + 1}: expected a field and a nonempty value without edge whitespace",
       )

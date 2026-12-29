@@ -51,7 +51,7 @@ fn load_blind_usage(
     guard fields
       is [id, trial, variant, status, retry, input_tokens, output_tokens] &&
       !fields.any(fn(field) {
-        field != field.trim().to_owned() || field.contains("\r")
+        !field.is_empty() && invalid_required_field(field)
       }) else {
       raise InvalidAnswer(
         "\{at}: expected seven columns without edge whitespace",

@@ -31,6 +31,9 @@ test "inconsistent trial declarations and missing provenance are errors" {
     manifest in [
       header + first + altered,
       header + first.replace_all(old="original", new=""),
+      header + first.replace_all(old="original", new="\u{00A0}"),
+      header + first.replace_all(old="trial-1", new="trial-1\u{3000}"),
+      header + first.replace_all(old="original", new="\u{2009}original"),
       header + first.replace_all(old="development", new="other"),
       header.replace_all(old="source_group_id\t", new=""),
       header,

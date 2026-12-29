@@ -65,11 +65,7 @@ fn load_blind_trial(
   let fields = row.split("\t").map(fn(s) { s.to_owned() }).collect()
   guard fields
     is [id, group, mode, source_path, reference_path, prompt_a, prompt_b] &&
-    !fields.any(fn(field) {
-      field.is_blank() ||
-      field != field.trim().to_owned() ||
-      field.contains("\r")
-    }) else {
+    !fields.any(invalid_required_field) else {
     raise InvalidAnswer("blind plan trial requires seven nonempty fields")
   }
   if mode != "simulation" && mode != "model" {
@@ -125,8 +121,8 @@ fn load_blind_trial(
     raise InvalidAnswer("blind request input contains the reference table")
   }
   // Only prompt identity and emptiness ignore surrounding whitespace.
-  let label_a = a.trim()
-  let label_b = b.trim()
+  let label_a = a.trim_by(Char::is_whitespace)
+  let label_b = b.trim_by(Char::is_whitespace)
   if label_a.is_empty() || label_b.is_empty() || label_a == label_b {
     raise InvalidAnswer("blind plan requires two distinct nonempty prompts")
   }

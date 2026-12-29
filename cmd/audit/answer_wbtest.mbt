@@ -45,6 +45,14 @@ test "missing version declaration is distinct from explicit unknown" {
     new="model_version\tunknown",
   )
   assert_eq(parse_answer_manifest(unknown)["model_version"], "unknown")
+  for value in ["\u{00A0}", "v\u{3000}", "\u{2009}v"] {
+    let padded = text.replace_all(
+      old="model_version\tsim-v2",
+      new="model_version\t" + value,
+    )
+    let invalid = Ok(parse_answer_manifest(padded)) catch { e => Err(e) }
+    assert_true(invalid is Err(InvalidAnswer(_)))
+  }
   let missing = unknown.replace_all(old="model_version\tunknown\n", new="")
   let result = Ok(parse_answer_manifest(missing)) catch { error => Err(error) }
   assert_true(

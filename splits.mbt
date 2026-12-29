@@ -87,7 +87,8 @@ fn check_split_declarations(
       continue
     }
     let fields = line.split("\t").map(fn(v) { v.to_owned() }).collect()
-    if fields.length() != 6 || fields.any(fn(v) { v.is_blank() }) {
+    if fields.length() != 6 ||
+      fields.any(fn(v) { v.iter().all(Char::is_whitespace) }) {
       raise InvalidInput(
         "split TSV line \{i + 1}: expected six nonempty columns",
       )
@@ -95,7 +96,8 @@ fn check_split_declarations(
     let trial = fields[0]
     let group = fields[1]
     let split = fields[2]
-    if trial != trial.trim().to_owned() || group != group.trim().to_owned() {
+    if trial.trim_by(Char::is_whitespace).length() != trial.length() ||
+      group.trim_by(Char::is_whitespace).length() != group.length() {
       raise InvalidInput(
         "split TSV line \{i + 1}: trial and source group IDs must not have edge whitespace",
       )

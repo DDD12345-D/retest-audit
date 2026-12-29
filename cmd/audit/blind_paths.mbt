@@ -81,6 +81,15 @@ fn normalized_input(text : String) -> String {
 }
 
 ///|
+/// Manifest fields that forbid edge whitespace are checked without rewriting
+/// their original contents. Measurement keys and literal quotations allow it.
+fn invalid_required_field(field : String) -> Bool {
+  field.is_empty() ||
+  field.trim_by(Char::is_whitespace).length() != field.length() ||
+  field.contains("\r")
+}
+
+///|
 fn require_empty_answer_slot(
   trial : String,
   variant : String,

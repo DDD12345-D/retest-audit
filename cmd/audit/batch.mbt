@@ -99,7 +99,9 @@ fn load_batch(manifest : String) -> Array[@ledger.Trial] raise ManifestError {
     let fields = line.split("\t").map(fn(f) { f.to_owned() }).collect()
     let at = "batch TSV line \{i + 1}"
     if fields.length() != columns ||
-      fields[1:].any(fn(f) { f.is_blank() || f.contains("\r") }) {
+      fields[1:].any(fn(f) {
+        f.iter().all(Char::is_whitespace) || f.contains("\r")
+      }) {
       let count = if columns == 5 { "five" } else { "seven" }
       errors.push("\{at}: expected \{count} nonempty columns")
       continue
