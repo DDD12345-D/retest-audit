@@ -97,6 +97,33 @@ test "blind plans reject Windows case aliases before any answer is supplied" {
 }
 
 ///|
+test "empty answer slots cannot require one path as both a file and a directory" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let plan = dir + "/set.tsv"
+  let splits = dir + "/splits.tsv"
+  for
+    (a, b) in [("future", "future/b.json"), ("future/deep/a.json", "./future")] {
+    blind_path_test_plan(plan, a, b)
+    let message = try {
+      ignore(load_blind_cohort(splits, plan, require_empty=true))
+      abort("incompatible answer paths passed preflight")
+    } catch {
+      InvalidAnswer(message) => message
+    }
+    assert_true(message.contains("cannot contain another slot"))
+  }
+  for
+    (a, b) in [("future", "future2/b.json"), ("future/a.json", "future/b.json")] {
+    blind_path_test_plan(plan, a, b)
+    assert_eq(
+      load_blind_cohort(splits, plan, require_empty=true).freeze,
+      load_blind_cohort(splits, plan).freeze,
+    )
+  }
+}
+
+///|
 test "blind plans resolve paths through an alias of an existing parent" {
   let dir = create_blind_path_fixture(true)
   defer drop_blind_path_fixture(dir)
@@ -105,6 +132,13 @@ test "blind plans resolve paths through an alias of an existing parent" {
     plan, "answers/future/answer.json", "linked/future/answer.json",
   )
   assert_duplicate_blind_paths(dir + "/splits.tsv", plan)
+  blind_path_test_plan(plan, "answers/future", "linked/future/answer.json")
+  let result = Ok(
+    load_blind_cohort(dir + "/splits.tsv", plan, require_empty=true),
+  ) catch {
+    error => Err(error)
+  }
+  assert_true(result is Err(InvalidAnswer(_)))
 }
 
 ///|

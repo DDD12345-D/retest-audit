@@ -51,8 +51,43 @@ fn summary_correct_keys(slot : Map[String, Json]) -> Int32 raise AnswerError {
 }
 
 ///|
-fn summary_percent(fraction : Double) -> String {
-  let hundredths = (fraction * 10000.0 + 0.5).to_int()
+priv struct SummaryRates {
+  mut a : @bigint.BigInt
+  mut b : @bigint.BigInt
+  mut denominator : @bigint.BigInt
+}
+
+///|
+fn SummaryRates::new() -> SummaryRates {
+  { a: 0, b: 0, denominator: 1, }
+}
+
+///|
+fn SummaryRates::add(
+  self : SummaryRates,
+  keys : Int32,
+  a : Int32,
+  b : Int32,
+) -> Unit {
+  // Share the least common denominator so repeated trial sizes do not
+  // grow it. Both sums stay exact regardless of the order of the trials.
+  let size = @bigint.BigInt::from_int(keys)
+  let gcd = for x = self.denominator, y = size; !y.is_zero(); {
+    continue y, x % y
+  } nobreak {
+    x
+  }
+  let scale = size / gcd
+  let weight = self.denominator / gcd
+  self.a = self.a * scale + @bigint.BigInt::from_int(a) * weight
+  self.b = self.b * scale + @bigint.BigInt::from_int(b) * weight
+  self.denominator *= scale
+}
+
+///|
+fn summary_percent(n : @bigint.BigInt, d : @bigint.BigInt) -> String {
+  // Round once, half up, to hundredths of a percent.
+  let hundredths = ((n * 20000 + d) / (d * 2)).to_int()
   let decimals = hundredths % 100
   let padding = if decimals < 10 { "0" } else { "" }
   "\{hundredths / 100}.\{padding}\{decimals}%"
@@ -128,8 +163,7 @@ fn summarize_blind_cohort(
   let mut wins = 0
   let mut ties = 0
   let mut losses = 0
-  let mut a_rate_sum = 0.0
-  let mut b_rate_sum = 0.0
+  let rates = SummaryRates::new()
   for trial in summary_array(score.get("trials")) {
     let row = summary_object(Some(trial))
     let a_slot = summary_object(row.get("a"))
@@ -143,11 +177,10 @@ fn summarize_blind_cohort(
       ("missing", _) | (_, "missing") => one_missing += 1
       ("invalid", _) | (_, "invalid") => invalid_without_missing += 1
       ("scored", "scored") => {
-        let denominator = summary_count(row, "reference_keys").to_double()
+        let denominator = summary_count(row, "reference_keys")
         let correct_a = summary_correct_keys(a_slot)
         let correct_b = summary_correct_keys(b_slot)
-        a_rate_sum += correct_a.to_double() / denominator
-        b_rate_sum += correct_b.to_double() / denominator
+        rates.add(denominator, correct_a, correct_b)
         if correct_b > correct_a {
           wins += 1
         } else if correct_b < correct_a {
@@ -188,8 +221,9 @@ fn summarize_blind_cohort(
   let trial_comparison = if pairs == 0 {
     "等试验权正确率和试验胜/平/负不可计算。"
   } else {
-    let a_rate = summary_percent(a_rate_sum / pairs.to_double())
-    let b_rate = summary_percent(b_rate_sum / pairs.to_double())
+    let denominator = rates.denominator * @bigint.BigInt::from_int(pairs)
+    let a_rate = summary_percent(rates.a, denominator)
+    let b_rate = summary_percent(rates.b, denominator)
     "等试验权正确率（\{pairs} 项）A 为 \{a_rate}，B 为 \{b_rate}。按每项正确键数比较，B 相对 A 胜 \{wins}、平 \{ties}、负 \{losses}。"
   }
   let planned = summary_count(score, "planned")

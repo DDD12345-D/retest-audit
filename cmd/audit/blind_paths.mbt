@@ -58,14 +58,41 @@ extern "js" fn blind_answer_slot_status(file : String) -> String =
   #| }
 
 ///|
+extern "js" fn blind_parent_keys(key : String) -> FixedArray[String] =
+  #| (key) => {
+  #|   if (!key.startsWith("path:")) return [];
+  #|   const { dirname } = require("node:path");
+  #|   const parents = [];
+  #|   let current = key.slice(5);
+  #|   while (dirname(current) !== current) {
+  #|     current = dirname(current);
+  #|     parents.push("path:" + current);
+  #|   }
+  #|   return parents;
+  #| }
+
+///|
 fn register_answer_path(
   seen : Map[String, Bool],
   path : String,
   at : String,
+  require_empty~ : Bool = false,
 ) -> Unit raise AnswerError {
+  // true reserves a file. During empty-slot preflight, false records a
+  // directory required by a future answer, including resolved aliases.
   for key in blind_answer_keys(path) {
-    if seen.get(key) is Some(_) {
+    if seen.get(key) is Some(true) {
       raise InvalidAnswer("\{at}: answer paths must be unique across slots")
+    }
+    if require_empty {
+      let parents = blind_parent_keys(key)
+      if seen.get(key) is Some(false) ||
+        parents.any(fn(parent) { seen.get(parent) is Some(true) }) {
+        raise InvalidAnswer("\{at}: an answer file cannot contain another slot")
+      }
+      for parent in parents {
+        seen[parent] = false
+      }
     }
     seen[key] = true
   }

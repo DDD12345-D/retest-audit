@@ -65,7 +65,8 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
   if p < 2 || o < 2 {
     return Err(TooFewLevels(p, o))
   }
-  if cells.length() != p * o {
+  // The full grid can exceed Int32 even when the observed rows fit in memory.
+  if cells.length().to_int64() != p.to_int64() * o.to_int64() {
     for part, _ in part_totals {
       for operator, _ in operator_totals {
         if cells.get("\{part}|\{operator}") is None {

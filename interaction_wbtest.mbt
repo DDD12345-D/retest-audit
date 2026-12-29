@@ -1,4 +1,19 @@
 ///|
+test "sparse crossings cannot appear complete after a 32-bit product wraps" {
+  // 65282 * 65792 = 2^32 + 66048. Each pair below occurs only once.
+  let row = parse_table(
+      "part\toperator\trepeat\tvalue\tunit\nP\tQ\t1\t0\tmm",
+      reference=false,
+    )[0]
+  let rows = Array::makei(66048, i => {
+    ..row,
+    part: (i % 65282).to_string(),
+    operator: (i % 65792).to_string(),
+  })
+  assert_true(analyze_interaction(rows) is Err(MissingCrossing(_, _)))
+}
+
+///|
 test "interaction requires a complete design with the same valid repeat IDs" {
   let text = "part\toperator\trepeat\tvalue\tunit\n1\tA\t1\t9\tmm\n1\tA\t2\t11\tmm\n1\tB\t1\t11\tmm\n1\tB\t2\t13\tmm\n2\tA\t1\t21\tmm\n2\tA\t2\t23\tmm\n2\tB\t1\t15\tmm\n2\tB\t2\t17\tmm\n"
   let rows = parse_table(text, reference=false)

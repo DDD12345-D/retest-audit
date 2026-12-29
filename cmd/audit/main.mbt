@@ -45,6 +45,34 @@ fn cli_help() -> String {
 }
 
 ///|
+fn cli_has_unexpected_option(args : Array[String]) -> Bool {
+  let command = args.get(2).unwrap_or("")
+  if command == "--" {
+    return false
+  }
+  for i in 3..<args.length() {
+    if !args[i].has_prefix("-") {
+      continue
+    }
+    match (command, i, args[i]) {
+      // Keys and IDs must retain their exact spelling, including leading dashes.
+      ("--show-evidence", 5, _)
+      | ("--export-blind-request", 6, _)
+      | ("--record-blind-response", 6, _)
+      | ("--verify-blind-response", 6, _)
+      | ("--check-blind-attempt", 8, _) => ()
+      ("--batch", 4, "--json")
+      | ("--check-splits", 4, "--source-bytes" | "--source-text")
+      | ("--freeze-blind-set", 5, "--require-empty-slots")
+      | ("--check-blind-links", 8, "--model-declarations")
+      | ("--explain-interaction", 6, "--json-answer") => ()
+      _ => return true
+    }
+  }
+  false
+}
+
+///|
 fn main {
   let args = @env.args()
   let command = args.get(2).unwrap_or("")
@@ -52,26 +80,9 @@ fn main {
     println(cli_help())
     return
   }
-  if command != "--" {
-    for i in 3..<args.length() {
-      if args[i].has_prefix("-") &&
-        !(command == "--batch" && i == 4 && args[i] == "--json") &&
-        !(command == "--check-splits" &&
-        i == 4 &&
-        (args[i] == "--source-bytes" || args[i] == "--source-text")) &&
-        !(command == "--freeze-blind-set" &&
-        i == 5 &&
-        args[i] == "--require-empty-slots") &&
-        !(command == "--check-blind-links" &&
-        i == 8 &&
-        args[i] == "--model-declarations") &&
-        !(command == "--explain-interaction" &&
-        i == 6 &&
-        args[i] == "--json-answer") {
-        report_cli_usage()
-        return
-      }
-    }
+  if cli_has_unexpected_option(args) {
+    report_cli_usage()
+    return
   }
   if (args.length() == 7 || args.length() == 8) && command == "--blind-usage" {
     try {

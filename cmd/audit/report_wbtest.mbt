@@ -1,4 +1,44 @@
 ///|
+test "leading dashes in CLI identifiers do not weaken option checks" {
+  let rejected = fn(args) {
+    cli_has_unexpected_option(["node", "audit"] + args)
+  }
+  for
+    args in [
+      ["--show-evidence", "source", "ref", "-P/Q/1"],
+      ["--export-blind-request", "s", "set", "freeze", "-T", "a"],
+      [
+        "--record-blind-response", "s", "set", "freeze", "-T", "b", "req", "meta",
+      ],
+      [
+        "--verify-blind-response", "s", "set", "freeze", "-T", "b", "req", "meta",
+        "receipt",
+      ],
+      [
+        "--check-blind-attempt", "s", "set", "freeze", "score", "usage", "-C", "req",
+        "meta", "receipt",
+      ],
+      ["--batch", "manifest", "--json"],
+      ["--", "-source", "-ref", "-answer"],
+    ] {
+    assert_false(rejected(args))
+  }
+  for
+    args in [
+      ["--show-evidence", "-source", "ref", "-P/Q/1"],
+      ["--export-blind-request", "s", "set", "freeze", "-T", "--bad"],
+      [
+        "--check-blind-attempt", "s", "set", "freeze", "score", "-usage", "-C", "req",
+        "meta", "receipt",
+      ],
+      ["--batch", "manifest", "--bad"],
+      ["source", "ref", "--bad"],
+    ] {
+    assert_true(rejected(args))
+  }
+}
+
+///|
 test "sample files match the CLI report contract" {
   for
     (source, name) in [

@@ -92,7 +92,7 @@ fn load_blind_cohort(
       require_empty_answer_slot(trial.id, "b", second)
     }
     for path in [first, second] {
-      register_answer_path(answer_paths, path, at)
+      register_answer_path(answer_paths, path, at, require_empty~)
     }
     entries.push({ trial, first, second, })
   }
