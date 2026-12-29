@@ -8,6 +8,14 @@
 
 项目的原创代码、文档和自创合成样例均采用 [MIT 许可证](LICENSE)。
 
+从源码根目录运行下面的命令即可复现视频中的错配。使用 MoonBit RC3 和 Node.js 24.21.0。
+
+```sh
+moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
+```
+
+预期输出含 `issues=4` 和 `reference=8 candidate=32`。退出 0 表示已完成核对，有无错配要看报告。可对照[预期输出](fixtures/swapped.expected.txt)，按报告回查原文第 6–9 行。
+
 ## 安装和版本
 
 本页对应 0.1.5。构建与测试使用 MoonBit RC3。此版修复了极小读数在容差附近可能被误判的问题，判分仍采用绝对差不超过 10⁻⁹ mm 的规则。旧数据核查方法见[迁移说明](CHANGELOG.md)。
@@ -43,33 +51,29 @@ EVIDENCE P1/Q1/1 | line=1 | P1 Q1 repeat 1: 12 mm
 
 正确率的分母只含核准键。多写的一条记录单列在 `extra_keys`，交付时要同时核对这两项。第二行给出了第 1 次复测的核准依据。
 
-## 已有一份转录，核对差异
-
-```sh
-moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
-```
-
-八个读数都出现在答卷中，其中四条归到了错误的检验员。报告指向原文第 6–9 行，交互均方从核准表的 8 变为答卷的 32 mm²。完成对账的状态为 0，差异写在报告中。[预期输出](fixtures/swapped.expected.txt)
-
 ## 准备比较两版提示词
 
 先冻结试验、核准表和两版提示词，再导出各自的原文、提示和答卷契约。以下例子用一个独立试验模拟三次检查，依次为缺答、收到一份有效答卷和一份无效答卷、补全两份。导出和评分全程离线。
 
 ```sh
+(
+set -e
 f=fixtures/blind
 run=$(mktemp -d)
 mkdir "$run/empty"
-cp "$f"/{splits.tsv,quick-set.tsv,plan.tsv,source.txt,reference.tsv,prompt-a.txt,prompt-b.txt} "$run/empty/"
+for file in splits.tsv quick-set.tsv plan.tsv source.txt reference.tsv prompt-a.txt prompt-b.txt; do
+  cp "$f/$file" "$run/empty/"
+done
 moon run --frozen --target js cmd/audit -- --freeze-blind-set "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" --require-empty-slots > "$run/freeze.json"
 for variant in a b; do
   moon run --frozen --target js cmd/audit -- --export-blind-request "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" "$run/freeze.json" trial-005 "$variant" > "$run/request-$variant.json"
 done
 
-review() {
-  local stage=$1 expected=$2 status=0
+review() (
+  stage=$1 expected=$2 status=0
   moon run --frozen --target js cmd/audit -- --score-blind-set "$run/$stage/splits.tsv" "$run/$stage/quick-set.tsv" "$run/freeze.json" > "$run/$stage.report.json" || status=$?
   test "$status" -eq "$expected"
-}
+)
 review empty 2
 
 cp -R "$run/empty" "$run/partial"
@@ -82,6 +86,7 @@ cp "$run/partial/a.json" "$run/complete/a.json"
 cp "$f/response-b.json" "$run/complete/b.json"
 review complete 0
 printf '%s\n' "$run"
+)
 ```
 
 | 阶段 | 保存的报告 | 预期 |
