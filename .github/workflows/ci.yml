@@ -47,11 +47,13 @@ jobs:
             moon check --frozen --deny-warn --target "$target"
             moon build --frozen --target "$target"
             moon test --frozen --deny-warn --target "$target"
-            moon run --frozen --target "$target" examples/extra_record > "demo-$target.txt"
-            moon run --frozen --target "$target" examples/reading_tolerance > "readings-$target.txt"
+            moon run --frozen --target "$target" examples/extra_record > "$RUNNER_TEMP/demo-$target.txt"
+            moon run --frozen --target "$target" examples/reading_tolerance > "$RUNNER_TEMP/readings-$target.txt"
           done
-          diff -u demo-js.txt demo-wasm.txt
-          diff -u readings-js.txt readings-wasm.txt
+          diff -u "$RUNNER_TEMP/demo-js.txt" "$RUNNER_TEMP/demo-wasm.txt"
+          diff -u "$RUNNER_TEMP/readings-js.txt" "$RUNNER_TEMP/readings-wasm.txt"
+      - name: Check missing, invalid and extra answer data
+        run: node .github/checks/paired-answers.cjs
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -684,3 +686,5 @@ jobs:
           moon coverage report -f full_summary | tee "$RUNNER_TEMP/js-coverage.txt"
           grep -Eq 'blind_link_coverage\.mbt: [1-9]' "$RUNNER_TEMP/js-coverage.txt"
           grep -Eq 'blind_usage\.mbt: [1-9]' "$RUNNER_TEMP/js-coverage.txt"
+      - name: Check missing, invalid and extra answer data
+        run: node .github/checks/paired-answers.cjs
