@@ -54,6 +54,34 @@ test "a Unicode blank cannot serve as a source line or literal quotation" {
 }
 
 ///|
+test "a leading source BOM cannot make a blank first line evidence" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  let reading = "X\tO\tR\t12\tmm"
+  let ref_text = header + "\tsource_line\n" + reading + "\t"
+  let first = parse_table(ref_text + "1", reference=true)
+  let second = parse_table(ref_text + "2", reference=true)
+  let answer = parse_table(header + "\n" + reading, reference=false)
+  for blank in ["", "\u{00A0}\u{3000}", " \t"] {
+    let source = "\u{FEFF}" + blank + "\r\n12 mm"
+    let result = Ok(evaluate(source, first, answer)) catch {
+      error => Err(error)
+    }
+    assert_true(result is Err(InvalidInput("invalid source line for X/O/R")))
+    assert_eq(evaluate(source, second, answer).score.correct_keys, 1)
+  }
+  // A valid line and its literal quote still retain every character.
+  let text = "\u{FEFF} 12 mm "
+  let quoted = parse_table(
+    header + "\tsource_line\tsource_quote\n" + reading + "\t1\t" + text,
+    reference=true,
+  )
+  assert_eq(
+    show_evidence(text, quoted, "X/O/R"),
+    "EVIDENCE X/O/R | line=1 | " + text,
+  )
+}
+
+///|
 test "quoted evidence preserves trailing whitespace with LF or CRLF" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   let rows = parse_table(

@@ -8,23 +8,37 @@
 
 项目的原创代码、文档和自创合成样例均采用 [MIT 许可证](LICENSE)。
 
-从源码根目录运行下面的命令即可复现视频中的错配。使用 MoonBit RC3 和 Node.js 24.21.0。
+## 三条命令读懂报告
+
+在源码根目录使用 MoonBit RC3 和 Node.js 24.21.0。第一条复现演示，第二条对比同一核准表下的 A、B 两份答卷，第三条解释 A 的交互均方为何不可比。
 
 ```sh
-moon run --frozen --target js cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
+moon run --frozen --target js -j 1 cmd/audit -- fixtures/main.txt fixtures/main-reference.tsv fixtures/swapped.tsv
+moon run --frozen --target js -j 1 cmd/audit -- fixtures/incomplete.txt fixtures/incomplete-reference.tsv fixtures/batch/missing-extra.tsv fixtures/batch/incomplete-correct.tsv
+moon run --frozen --target js -j 1 cmd/audit -- --explain-interaction fixtures/incomplete.txt fixtures/incomplete-reference.tsv fixtures/batch/missing-extra.tsv
 ```
 
-预期输出含 `issues=4` 和 `reference=8 candidate=32`。退出 0 表示已完成核对，有无错配要看报告。可对照[预期输出](fixtures/swapped.expected.txt)，按报告回查原文第 6–9 行。
+1. **先查原文。** [第一份报告](fixtures/swapped.expected.txt)中 `reference=8 candidate=8` 指行数。四个键的值错配，见第 6–9 行。`INTERACTION_MS` 中的 8 和 32 是均方，单位为 mm²。
+2. **按核准键算分。** 第二条输出 A 的 `correct=1/4 issues=4`。漏行、重复、未测填零各错一个核准键，另有一个额外键。B 得 4/4，修复三个键（`FIXED`），删去额外键（`EXTRA_REMOVED`）不加分。反向比较会列为 `REGRESSED` 和 `EXTRA_ADDED`。
+3. **另查可比性。** 第三条返回 `comparable=false`。核准侧有未测，即使 B 全对也不可比。比较要求两侧键一致、无重复、全有读数。至少要有两个零件和两名检验员，每个组合的复测编号集合相同，且至少有两个编号。键不匹配看 `comparison_issue`，未测、缺格或数值越界看各侧的 `issue`。
+
+| 核对项 | 怎么判断 |
+| --- | --- |
+| 得分 | 每个核准键恰好匹配一条记录，且测量状态、读数符合规则，才得 1 分。正确键数等于核准键总数减 `bad_reference_keys`。 |
+| 额外键 | 满分仍要看 `extra_keys`。额外键不进分母。同一额外键重复时计两个问题、一个额外键，不能用分母减 `issues` 算得分。 |
+| 未测与真零 | TSV 的 `未测`、JSON 的 `null` 表示明确未测，双方一致就得分。数字 `0` 是实测值。漏掉整行、把实测填成未测、把未测填成零分别报 `MISSING_ROW`、`MISSING_MEASUREMENT`、`UNMEASURED_AS_ZERO`。 |
+| 输入与证据 | 三段键按原字符匹配，纯空白无效。核准表的 `source_line` 从 1 起，不能引用空白行，文件开头的 BOM 不算证据。可用 `--show-evidence` 回看。 |
+| 退出码 | 上述三条均退出 0，表示核对完成。普通核对输入无效或盲测冻结校验失败时退出 1。盲测集合评分遇缺答或无效答卷会退出 2，保留报告。 |
 
 ## 安装和版本
 
-本页对应 0.1.6。构建与测试使用 MoonBit RC3。新版修复了大型稀疏交叉表的缺格诊断，并将等试验权正确率的舍入推迟到最终展示，调换试验顺序不会改变结果。逐键判分仍采用绝对差不超过 10⁻⁹ mm 的规则。旧数据核查方法见[迁移说明](CHANGELOG.md)。
+本页对应 0.1.7，使用 MoonBit RC3 构建和测试。核准表引用的原文首行如果仅含文件头 BOM 和空白，本版会拒绝这条引用。重复记录里含有未测值时，更换这几行的顺序不会改变不可比原因。逐键判分仍采用绝对差不超过 10⁻⁹ mm 的规则。旧数据核查方法见[迁移说明](CHANGELOG.md)。
 
 [Mooncakes 模块](https://mooncakes.io/docs/DDD12345-D/retest-audit) 提供库安装。在消费项目的模块根目录执行：
 
 ```sh
 moon update
-moon add DDD12345-D/retest-audit@0.1.6
+moon add DDD12345-D/retest-audit@0.1.7
 ```
 
 在使用该库的 `moon.pkg` 中添加 `import { "DDD12345-D/retest-audit" @audit, }`。库可在 JS 和 Wasm 使用，[消费示例](docs/命令参考.md)演示如何调用 `@audit.evaluate`。离线 CLI 使用 JS 和 Node.js，请从源码根目录运行。
@@ -38,8 +52,8 @@ moon add DDD12345-D/retest-audit@0.1.6
 原文只记录了第 1 次复测，读数是 12 mm。答卷把它写成了等价的 1.2 cm，又多写了第 2 次复测。运行[最小示例](examples/extra_record/main.mbt)查看差异。
 
 ```sh
-moon run --frozen --target js examples/extra_record
-moon run --frozen --target wasm examples/extra_record
+moon run --frozen --target js -j 1 examples/extra_record
+moon run --frozen --target wasm -j 1 examples/extra_record
 ```
 
 两个后端都应输出
@@ -51,9 +65,35 @@ EVIDENCE P1/Q1/1 | line=1 | P1 Q1 repeat 1: 12 mm
 
 正确率的分母只含核准键。多写的一条记录单列在 `extra_keys`，交付时要同时核对这两项。第二行给出了第 1 次复测的核准依据。
 
+## 读数计为正确，为什么等价换算是 0？
+
+核准值仍为 12 mm。用三份单行答卷分别对账，比较精确换算、刚好落在容差边界、超出容差三种情况。
+
+```sh
+moon run --frozen --target js -j 1 examples/reading_tolerance
+moon run --frozen --target wasm -j 1 examples/reading_tolerance
+```
+
+两个后端分别输出
+
+```text
+1.2 cm   correct=1/1 unit_equivalent=1 issues=0
+1.2000000001 cm   correct=1/1 unit_equivalent=0 issues=0
+1.2000000002 cm   correct=0/1 unit_equivalent=0 issues=1
+```
+
+第二份答卷换算后相差 10⁻⁹ mm，仍计为正确。只有双方都有读数、单位不同、换算后数值完全相等时，`unit_equivalent` 才增加。第三份相差 2×10⁻⁹ mm，产生 `VALUE_MISMATCH`。比较两版答卷时先看 `issues` 和额外键，再回到核准行查看错值。
+
+逐键判分允许容差。冻结试验时按完整核准记录做精确查重，近值副本仍需人工核对。详见[命令参考](docs/命令参考.md)。
+
 ## 准备比较两版提示词
 
-先冻结试验、核准表和两版提示词，再导出各自的原文、提示和答卷契约。以下例子用一个独立试验模拟三次检查，依次为缺答、收到一份有效答卷和一份无效答卷、补全两份。导出和评分全程离线。
+先冻结试验、核准表和两版提示词，再导出各自的原文、提示和答卷契约。离线示例用一个试验模拟缺答、部分完成和完整配对。
+
+读集合评分报告时先比对 `complete` 和 `planned`。只有两侧答卷都有效的试验才进入 `paired`。配对不全时，整批差值 `overall_delta_correct` 为 `null`。没有完整配对时，连 `paired.delta_correct` 也为 `null`。已提交的合法空数组 `"records":[]` 会按全漏行计分，缺文件则算缺答。
+
+<details>
+<summary>展开查看冻结、导出和分阶段评分命令（POSIX Shell）</summary>
 
 ```sh
 (
@@ -64,14 +104,14 @@ mkdir "$run/empty"
 for file in splits.tsv quick-set.tsv plan.tsv source.txt reference.tsv prompt-a.txt prompt-b.txt; do
   cp "$f/$file" "$run/empty/"
 done
-moon run --frozen --target js cmd/audit -- --freeze-blind-set "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" --require-empty-slots > "$run/freeze.json"
+moon run --frozen --target js -j 1 cmd/audit -- --freeze-blind-set "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" --require-empty-slots > "$run/freeze.json"
 for variant in a b; do
-  moon run --frozen --target js cmd/audit -- --export-blind-request "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" "$run/freeze.json" trial-005 "$variant" > "$run/request-$variant.json"
+  moon run --frozen --target js -j 1 cmd/audit -- --export-blind-request "$run/empty/splits.tsv" "$run/empty/quick-set.tsv" "$run/freeze.json" trial-005 "$variant" > "$run/request-$variant.json"
 done
 
 review() (
   stage=$1 expected=$2 status=0
-  moon run --frozen --target js cmd/audit -- --score-blind-set "$run/$stage/splits.tsv" "$run/$stage/quick-set.tsv" "$run/freeze.json" > "$run/$stage.report.json" || status=$?
+  moon run --frozen --target js -j 1 cmd/audit -- --score-blind-set "$run/$stage/splits.tsv" "$run/$stage/quick-set.tsv" "$run/freeze.json" > "$run/$stage.report.json" || status=$?
   test "$status" -eq "$expected"
 )
 review empty 2
@@ -89,19 +129,21 @@ printf '%s\n' "$run"
 )
 ```
 
+</details>
+
 | 阶段 | 保存的报告 | 预期 |
 | --- | --- | --- |
 | 缺答 | `empty.report.json` | 计划 1 项、4 个核准键，两版均缺答 |
 | 部分完成 | `partial.report.json` | A 为 2/4，B 格式无效，整批差值为空 |
 | 完成 | `complete.report.json` | A 为 2/4，B 为 4/4，整批差值为 +2 |
 
-状态 2 表示配对尚未完整，标准输出仍有报告和缺答或无效的原因。状态 1 表示输入或冻结校验失败。更正答卷时，用新目录保存修订件与新报告。旧目录保留原始收到的字节和当时的报告，以便分别用同一冻结文件重放。转录侧只需对应的 `request-a.json` 或 `request-b.json`。
+前两个阶段退出 2，完成后退出 0。更正答卷时，用新目录保存修订件与新报告。旧目录保留原始收到的字节和当时的报告，以便分别用同一冻结文件重放。转录侧只需对应的 `request-a.json` 或 `request-b.json`。
 
 [命令参考](docs/命令参考.md)包括输入格式、旧样例、库消费、批量评分、证据回看、重放、配对差异和用量台账。终端可运行 `moon run --frozen --target js cmd/audit -- --help` 查看全部入口。
 
 ## 如何解读 107、108 的重放结果
 
-[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 至 0.1.6 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
+[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 至 0.1.7 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
 
 原档案中“独立留出”和“收答前人工核准”沿用当时的操作者记录，复核时请注意以下证据边界：
 

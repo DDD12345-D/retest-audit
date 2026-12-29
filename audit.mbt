@@ -290,12 +290,21 @@ fn evidence_line(
   row : Row,
 ) -> String raise AuditError {
   let key = row.key()
-  if row.source_line < 1 ||
-    row.source_line > lines.length() ||
-    lines[row.source_line - 1].iter().all(Char::is_whitespace) {
+  if row.source_line < 1 || row.source_line > lines.length() {
     raise InvalidInput("invalid source line for \{key}")
   }
-  let text = lines[row.source_line - 1].to_owned()
+  let line = lines[row.source_line - 1]
+  // Ignore one file signature only for the first line's blankness check.
+  // Keep the original line for literal quotations and evidence reports.
+  let content = if row.source_line == 1 {
+    line.strip_prefix("\u{FEFF}").unwrap_or(line)
+  } else {
+    line
+  }
+  if content.iter().all(Char::is_whitespace) {
+    raise InvalidInput("invalid source line for \{key}")
+  }
+  let text = line.to_owned()
   if row.source_quote is Some(quote) && !text.contains(quote) {
     raise InvalidInput(
       "source quote not found at line \{row.source_line} for \{key}",

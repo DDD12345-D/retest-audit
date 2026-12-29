@@ -114,6 +114,38 @@ test "interaction explanation distinguishes keys, unmeasured readings, crossing 
 }
 
 ///|
+test "mixed duplicate readings keep both diagnostics regardless of order" {
+  let header = "part\toperator\trepeat\tvalue\tunit"
+  let reference = parse_table(
+    header + "\tsource_line\nP\tQ\t1\t12\tmm\t1",
+    reference=true,
+  )
+  let measured = "P\tQ\t1\t12\tmm"
+  let other = "P\tQ\t1\t13\tmm"
+  let missing = "P\tQ\t1\t未测\tmm"
+  for
+    body in [
+      [measured, other, missing],
+      [measured, missing, other],
+      [missing, other, measured],
+    ] {
+    let rows = parse_table(header + "\n" + body.join("\n"), reference=false)
+    let result = evaluate("12 mm", reference, rows)
+    assert_eq(result.score.correct_keys, 0)
+    assert_eq(result.score.issue_count, 1)
+    assert_eq(result.findings[0].candidate_count, 3)
+    let info = explain_interaction("12 mm", reference, rows).stringify()
+    assert_true(info.contains("\"code\":\"DUPLICATE_KEY\""))
+    assert_true(info.contains("\"code\":\"UNMEASURED\""))
+  }
+  let both = parse_table(
+    header + "\n" + measured + "\n" + other,
+    reference=false,
+  )
+  assert_true(analyze_interaction(both) is Err(DuplicateRepeat(_)))
+}
+
+///|
 test "interaction cancels large additive effects before averaging" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   for extra in [0, 2] {

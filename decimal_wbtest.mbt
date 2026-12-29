@@ -1,4 +1,36 @@
 ///|
+test "an accepted difference is distinct from an exact unit conversion" {
+  let columns = "part\toperator\trepeat\tvalue\tunit"
+  let reference = parse_table(
+    columns + "\tsource_line\nP1\tA\t1\t12\tmm\t1",
+    reference=true,
+  )
+  for
+    (reading, expected, exact) in [
+      ("1.2", 1, 1),
+      ("1.1999999999", 1, 0),
+      ("1.2000000001", 1, 0),
+      ("1.1999999998", 0, 0),
+      ("1.2000000002", 0, 0),
+    ] {
+    let tsv = parse_table(
+      columns + "\nP1\tA\t1\t\{reading}\tcm",
+      reference=false,
+    )
+    let json = parse_json_answer(
+      "{\"schema_version\":1,\"records\":[{\"part\":\"P1\",\"operator\":\"A\",\"repeat\":\"1\",\"value\":\{reading},\"unit\":\"cm\"}]}",
+    )
+    for answer in [tsv, json] {
+      let result = evaluate("12 mm", reference, answer)
+      assert_eq(result.score.correct_keys, expected)
+      assert_eq(result.score.unit_equivalent, exact)
+      assert_eq(result.score.issue_count, 1 - expected)
+      assert_eq(result.report.contains("VALUE_MISMATCH"), expected == 0)
+    }
+  }
+}
+
+///|
 test "decimal scoring agrees for TSV and raw JSON at tolerance boundaries" {
   let header = "part\toperator\trepeat\tvalue\tunit"
   let cases = [

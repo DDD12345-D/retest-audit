@@ -37,7 +37,20 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
     return Err(EmptyRows)
   }
   let ordered = rows.copy()
-  ordered.sort_by(fn(a, b) { a.key().compare(b.key()) })
+  ordered.sort_by(fn(a, b) {
+    let order = a.key().compare(b.key())
+    // A mixed duplicate already appears in the key findings. Keep its
+    // unmeasured blocker visible even when two measured rows came first.
+    if order != 0 {
+      order
+    } else {
+      match (a.exact_mm, b.exact_mm) {
+        (None, Some(_)) => -1
+        (Some(_), None) => 1
+        _ => 0
+      }
+    }
+  })
   let first = ordered[0]
   let part_totals : Map[String, Double] = Map([])
   let operator_totals : Map[String, Double] = Map([])

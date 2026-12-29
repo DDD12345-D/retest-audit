@@ -48,8 +48,10 @@ jobs:
             moon build --frozen --target "$target"
             moon test --frozen --deny-warn --target "$target"
             moon run --frozen --target "$target" examples/extra_record > "demo-$target.txt"
+            moon run --frozen --target "$target" examples/reading_tolerance > "readings-$target.txt"
           done
           diff -u demo-js.txt demo-wasm.txt
+          diff -u readings-js.txt readings-wasm.txt
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -79,6 +81,10 @@ jobs:
           moon info --frozen
           git diff --exit-code -- '*.mbti'
           node docs/holdout-107-108/verify.cjs --self-test
+          printf '%s\n' \
+            '1.2 cm   correct=1/1 unit_equivalent=1 issues=0' \
+            '1.2000000001 cm   correct=1/1 unit_equivalent=0 issues=0' \
+            '1.2000000002 cm   correct=0/1 unit_equivalent=0 issues=1' > "$RUNNER_TEMP/readings.expected"
           printf '%s\n' 'correct=1/1 unit_equivalent=1 extra_keys=1' 'EVIDENCE P1/Q1/1 | line=1 | P1 Q1 repeat 1: 12 mm' > "$RUNNER_TEMP/extra.expected"
           for target in js wasm; do
             moon check --frozen --deny-warn --target "$target"
@@ -86,6 +92,8 @@ jobs:
             moon test --frozen --deny-warn --target "$target"
             moon run --frozen --target "$target" examples/extra_record > "$RUNNER_TEMP/extra-$target.txt"
             diff -u "$RUNNER_TEMP/extra.expected" "$RUNNER_TEMP/extra-$target.txt"
+            moon run --frozen --target "$target" examples/reading_tolerance > "$RUNNER_TEMP/readings-$target.txt"
+            diff -u "$RUNNER_TEMP/readings.expected" "$RUNNER_TEMP/readings-$target.txt"
           done
           cli=_build/js/debug/build/cmd/audit/audit.js
           evidence=docs/holdout-107-108
@@ -632,7 +640,7 @@ jobs:
           grep -Fx 'invalid answer JSON or repeated object member' "$RUNNER_TEMP/bom.stderr"
           printf '%s\n' 'Packaging source and checking consumers from the resulting ZIP'
           moon package --frozen
-          archive=_build/publish/DDD12345-D-retest-audit-0.1.6.zip
+          archive=_build/publish/DDD12345-D-retest-audit-0.1.7.zip
           test -s "$archive"
           package_root="$RUNNER_TEMP/retest-package"
           unpacked="$package_root/retest-audit"
