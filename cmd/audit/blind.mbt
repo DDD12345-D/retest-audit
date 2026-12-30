@@ -35,13 +35,12 @@ fn checked_reference_identity(
           is [part, operator, rep, raw, unit] else {
           continue
         }
-        let name = unit.trim()
-        if name != "mm" && name != "cm" && name != "um" {
-          continue
-        }
         let key = "\{part}\t\{operator}\t\{rep}"
         guard index.get(key) is Some(i) && i < first else { continue }
-        let word = raw.trim().to_owned()
+        // Pasted measurements may have Unicode padding. Keep the indexed
+        // key literal and let the normal row parser decide which units exist.
+        let name = unit.trim_by(Char::is_whitespace)
+        let word = raw.trim_by(Char::is_whitespace).to_owned()
         let value = if word == "null" { "未测" } else { word }
         let candidate = @ledger.parse_table(
           "part\toperator\trepeat\tvalue\tunit\n\{key}\t\{value}\t\{name}",

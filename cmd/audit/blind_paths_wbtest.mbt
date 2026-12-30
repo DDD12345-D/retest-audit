@@ -666,3 +666,54 @@ test "a line with a matching key may precede a valid converted record" {
   }
   assert_eq(error, "blind request contains reference data from record 3")
 }
+
+///|
+test "screen pasted measurement fields without changing the three keys" {
+  let rows = @ledger.parse_table(
+    read_utf8("fixtures/blind/reference.tsv"),
+    reference=true,
+  )
+  let baseline = checked_reference_identity(rows, [])
+  let rejected = fn(text : String) -> String {
+    try {
+      ignore(checked_reference_identity(rows, [text]))
+      abort("a pasted reference was accepted")
+    } catch {
+      InvalidAnswer(message) => message
+    }
+  }
+  // TAB and line endings are structural. Cover the remaining White_Space
+  // characters in both measurement fields, including converted values.
+  let padding = " \u{000B}\u{000C}\u{0085}\u{00A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}"
+  for gap in padding {
+    assert_eq(
+      rejected("T7\t辛\t1\t\{gap}12000\{gap}\t\{gap}um\{gap}"),
+      "blind request contains reference data from record 3",
+    )
+    for missing in ["null", "未测"] {
+      assert_eq(
+        rejected("T7\t庚\t2\t\{gap}\{missing}\tmm\{gap}\t3"),
+        "blind request contains reference data from record 2",
+      )
+    }
+    assert_eq(
+      checked_reference_identity(rows, [
+        "\{gap}T7\t辛\t1\t12\tmm",
+        "T7\t辛\{gap}\t1\t12\tmm",
+        "T7\t辛\t\{gap}1\t12\tmm",
+      ]),
+      baseline,
+    )
+  }
+  assert_eq(
+    rejected("T7\t辛\t1\t12\tmm\nT7\t庚\t1\t\u{00A0}-0\tum\u{3000}"),
+    "blind request contains reference data from record 1",
+  )
+  assert_eq(
+    checked_reference_identity(rows, [
+      "T7\t辛\t1\t1\u{2009}2\tmm", "T7\t辛\t1\t\u{200B}12\tmm", "T7\t辛\t1\t12.0000000004\tmm",
+      "T7\t辛\t1\t12\tmmx\u{3000}",
+    ]),
+    baseline,
+  )
+}
