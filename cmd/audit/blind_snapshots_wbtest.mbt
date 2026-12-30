@@ -111,7 +111,7 @@ test "unknown usage cannot mask disagreements in a later snapshot" {
   let input = { ..row, input_tokens: large, line: 3, }
   let output = { ..row, output_tokens: zero, line: 4, }
   for snapshots in [[row, input, output, row], [output, row, input, row]] {
-    let calls : LinkCalls = { selected: Map([]), facts: Map([]), }
+    let calls = LinkCalls::new(["current"])
     for item in snapshots {
       calls.include_snapshot([item])
     }
@@ -135,4 +135,115 @@ test "unknown usage cannot mask disagreements in a later snapshot" {
       assert_true(message.contains("conflicting " + field))
     }
   }
+}
+
+///|
+test "verified snapshots reuse only the same bytes inside a coverage run" {
+  let fields = "call_id\ttrial_id\tvariant\tstatus\tretry_of\tinput_tokens\toutput_tokens\n"
+  let row = "shared\ttrial-005\ta\tsuccess\t\t"
+  let f = "fixtures/blind-set/"
+  let cohort = load_blind_cohort(f + "splits.tsv", f + "set.tsv")
+  let file = fn(text : String) -> SavedFile {
+    { content: text, sha256: sha256_utf8(text), }
+  }
+  let initial = file(fields + row + "100\tunknown\n")
+  let extra = file(fields + row + "unknown\t8\n")
+  let calls = LinkCalls::new(["current"])
+  assert_true(calls.find_snapshot(initial) is None)
+  calls.remember("current", UsageSnapshot::parse(cohort, initial))
+  assert_true(calls.find_snapshot(initial) is Some(_))
+  assert_true(LinkCalls::new(["current"]).find_snapshot(initial) is None)
+  let reordered = file(fields + row + "100\tunknown\r\n")
+  assert_true(calls.find_snapshot(reordered) is None)
+  calls.remember("current", UsageSnapshot::parse(cohort, extra))
+  assert_true(calls.find_snapshot(initial) is Some(_))
+  assert_true(calls.find_snapshot(extra) is Some(_))
+  calls.remember("current", UsageSnapshot::parse(cohort, file(fields)))
+  assert_true(calls.find_snapshot(initial) is None)
+  assert_eq(calls.recent.length(), 2)
+  let changed = UsageSnapshot::parse(cohort, file(fields + row + "101\t8\n"))
+  let message = try {
+    calls.remember("current", changed)
+    abort("forgot a known count after replacing a cached ledger")
+  } catch {
+    InvalidAnswer(note) => note
+  }
+  assert_true(message.contains("conflicting input_tokens"))
+  assert_true(calls.find_snapshot(changed.file) is None)
+}
+
+///|
+test "a reused usage file does not stand in for another slot receipt" {
+  let root = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(root)
+  let dir = root + "/"
+  let f = "fixtures/blind-set/"
+  let cohort = load_blind_cohort(f + "splits.tsv", f + "set.tsv")
+  let header = "link\tusage\trequest\tmetadata\treceipt\n"
+  let ledger = "call_id\ttrial_id\tvariant\tstatus\tretry_of\tinput_tokens\toutput_tokens\n" +
+    "x\ttrial-005\ta\tsuccess\t\t45\t13\n" +
+    "y\ttrial-005\tb\tsuccess\t\t12\t19\n"
+  let first = snapshot_link(dir, cohort, "a", "x", ledger)
+  let second = snapshot_link(dir, cohort, "b", "y", ledger)
+  let list = dir + "links.tsv"
+  let good = second.replace_all(old="b.tsv", new="a.tsv")
+  let score_path = f + "score.expected.json"
+  let frozen = f + "freeze.expected.json"
+  write_blind_path_test_file(list, header + first + good)
+  let (text, complete) = blind_link_coverage(cohort, frozen, score_path, list)
+  assert_false(complete)
+  assert_true(text.contains("\"linked_slots\":1"))
+  let mismatches = [
+    good.replace_all(old="b.receipt", new="a.receipt"),
+    good.replace_all(old="b.request", new="a.request"),
+    good.replace_all(old="b.meta", new="a.meta"),
+    first,
+  ]
+  for invalid in mismatches {
+    assert_true(invalid != good)
+    write_blind_path_test_file(list, header + first + invalid)
+    let message = try {
+      ignore(blind_link_coverage(cohort, frozen, score_path, list))
+      abort("a second link passed without its own valid evidence")
+    } catch {
+      InvalidAnswer(note) => note
+    }
+    assert_true(message.contains("links TSV line 3"))
+  }
+  // Same path and same length as the earlier input, but the changed
+  // bytes must invalidate the link on the next invocation.
+  write_blind_path_test_file(list, header + first + good)
+  write_blind_path_test_file(
+    dir + "a.tsv",
+    ledger.replace_all(old="45", new="46"),
+  )
+  let message = try {
+    ignore(blind_link_coverage(cohort, frozen, score_path, list))
+    abort("report replayed against different ledger bytes")
+  } catch {
+    InvalidAnswer(note) => note
+  }
+  assert_true(message.contains("does not match"))
+}
+
+///|
+test "only repeated ledger paths are candidates for retaining parsed calls" {
+  let lines = [
+      "link\tusage\trequest\tmetadata\treceipt", "l\tusage\tq\tm\tr", "l\tfirst\tq\tm\tr",
+      "incomplete", "l\tunique\tq\tm\tr", "l\tfirst\tq\tm\tr", "l\tfirst\tq\tm\tr",
+      "l\tsecond\tq\tm\tr", "l\tthird\tq\tm\tr", "l\tsecond\tq\tm\tr", "l\tthird\tq\tm\tr",
+    ]
+    .join("\n")
+    .split("\n")
+    .collect()
+  let retained = repeated_ledger_paths(lines)
+  assert_eq(retained, ["first", "second"])
+  let calls = LinkCalls::new(retained)
+  let file = { content: "", sha256: sha256_utf8(""), }
+  calls.remember("unique", { file, calls: [], })
+  assert_true(calls.find_snapshot(file) is None)
+  calls.remember("first", { file, calls: [], })
+  assert_true(calls.find_snapshot(file) is Some(_))
+  // A path hint cannot authorize reusing a different representation.
+  assert_true(calls.find_snapshot({ ..file, content: "\n", }) is None)
 }

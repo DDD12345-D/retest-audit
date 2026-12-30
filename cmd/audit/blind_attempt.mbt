@@ -15,11 +15,11 @@ fn check_blind_attempt(
     Some(path) => Some(read_saved_file(path, "attempt link report"))
     None => None
   }
-  let (link, _) = verify_blind_attempt(
-    cohort, freeze, score, usage_path, call_id, request, metadata, receipt_path,
-    archived_link,
+  let file = read_saved_file(usage_path, "usage TSV")
+  let usage = UsageSnapshot::parse(cohort, file)
+  verify_blind_attempt(
+    cohort, freeze, score, usage, call_id, request, metadata, receipt_path, archived_link,
   )
-  link
 }
 
 ///|
@@ -50,19 +50,33 @@ fn read_verified_blind_score(
 }
 
 ///|
+/// The file and its parsed calls always refer to the same byte snapshot.
+priv struct UsageSnapshot {
+  file : SavedFile
+  calls : Array[UsageCall]
+}
+
+///|
+fn UsageSnapshot::parse(
+  cohort : BlindCohort,
+  file : SavedFile,
+) -> UsageSnapshot raise AnswerError {
+  { file, calls: load_blind_usage(cohort, file.content), }
+}
+
+///|
 fn verify_blind_attempt(
   cohort : BlindCohort,
   freeze : String,
   score : VerifiedBlindScore,
-  usage_path : String,
+  usage : UsageSnapshot,
   call_id : String,
   request : String,
   metadata : String,
   receipt_path : String,
   replay : SavedFile?,
-) -> (String, Array[UsageCall]) raise AnswerError {
-  let usage = read_saved_file(usage_path, "usage TSV")
-  let calls = load_blind_usage(cohort, usage.content)
+) -> String raise AnswerError {
+  let calls = usage.calls
   guard calls.iter().find_first(fn(call) { call.id == call_id })
     is Some(selected) else {
     raise InvalidAnswer("call_id was not found in the usage ledger")
@@ -110,7 +124,7 @@ fn verify_blind_attempt(
   })
   let link_fields : Map[String, Json] = {
     "schema_version": Json::number(1.0),
-    "usage_sha256": Json::string(usage.sha256),
+    "usage_sha256": Json::string(usage.file.sha256),
     "selected_call": selected.as_json(),
     "receipt": receipt,
     "slot_attempts": Json::array(attempts.map(fn(call) { call.as_json() })),
@@ -122,7 +136,7 @@ fn verify_blind_attempt(
   if replay is Some(archived_link) {
     let saved = archived_link.content.trim_end().to_owned()
     if saved == legacy {
-      return (legacy, calls)
+      return legacy
     }
     if saved != result {
       raise InvalidAnswer(
@@ -130,5 +144,5 @@ fn verify_blind_attempt(
       )
     }
   }
-  (result, calls)
+  result
 }

@@ -50,11 +50,80 @@ fn link_slots(score : VerifiedBlindScore) -> Array[LinkSlot] raise AnswerError {
 }
 
 ///|
+const MAX_CACHED_LEDGERS = 2
+
+///|
+/// A shared final ledger and two interleaved ledgers are common. Do not
+/// retain parsed snapshots for a long sequence of single-use files.
+/// This is a storage hint only. Validation still runs in manifest order.
+fn repeated_ledger_paths(lines : Array[StringView]) -> Array[String] {
+  let seen : Map[String, Bool] = Map([])
+  let repeated = []
+  for i in 1..<lines.length() {
+    let fields = lines[i].split("\t")
+    ignore(fields.next())
+    guard fields.next() is Some(value) else { continue }
+    let name = value.to_owned()
+    if seen.contains(name) {
+      if !repeated.contains(name) {
+        repeated.push(name)
+        if repeated.length() == MAX_CACHED_LEDGERS {
+          break
+        }
+      }
+    } else {
+      seen[name] = true
+    }
+  }
+  repeated
+}
+
+///|
 /// An attempt authenticates one ledger snapshot. Across a batch, a call
 /// may appear in several snapshots, but only one slot may select it.
 priv struct LinkCalls {
   selected : Map[String, Bool]
   facts : Map[String, UsageCall]
+  reusable : Array[String]
+  recent : Array[UsageSnapshot]
+}
+
+///|
+fn LinkCalls::new(reusable : Array[String]) -> LinkCalls {
+  { selected: Map([]), facts: Map([]), reusable, recent: [], }
+}
+
+///|
+/// Scope this reuse to a single coverage check. Always read the named file
+/// again, including when several links carry the same path. A match only
+/// saves parsing and merging. Each link, request and receipt is still checked.
+fn LinkCalls::find_snapshot(
+  self : LinkCalls,
+  file : SavedFile,
+) -> UsageSnapshot? {
+  self.recent
+  .iter()
+  .find_first(fn(snapshot) {
+    snapshot.file.sha256 == file.sha256 && snapshot.file.content == file.content
+  })
+}
+
+///|
+/// Retain at most two validated snapshots for a final ledger or two
+/// interleaved variants. Facts from evicted snapshots remain in the union.
+fn LinkCalls::remember(
+  self : LinkCalls,
+  path : String,
+  usage : UsageSnapshot,
+) -> Unit raise AnswerError {
+  self.include_snapshot(usage.calls)
+  if !self.reusable.contains(path) {
+    return
+  }
+  if self.recent.length() == MAX_CACHED_LEDGERS {
+    ignore(self.recent.remove(0))
+  }
+  self.recent.push(usage)
 }
 
 ///|
@@ -174,18 +243,28 @@ fn replay_slot_link(
   if calls.selected.get(id) is Some(_) {
     raise InvalidAnswer("repeated call_id across attempt links")
   }
-  let (_, snapshot) = verify_blind_attempt(
-    cohort,
-    freeze,
-    score,
-    resolve_batch_path(manifest, usage),
-    id,
-    resolve_batch_path(manifest, request),
-    resolve_batch_path(manifest, metadata),
-    resolve_batch_path(manifest, receipt),
-    Some(archived),
+  let file = read_saved_file(resolve_batch_path(manifest, usage), "usage TSV")
+  let prior = calls.find_snapshot(file)
+  let snapshot = match prior {
+    Some(found) => found
+    None => UsageSnapshot::parse(cohort, file)
+  }
+  ignore(
+    verify_blind_attempt(
+      cohort,
+      freeze,
+      score,
+      snapshot,
+      id,
+      resolve_batch_path(manifest, request),
+      resolve_batch_path(manifest, metadata),
+      resolve_batch_path(manifest, receipt),
+      Some(archived),
+    ),
   )
-  calls.include_snapshot(snapshot)
+  if prior is None {
+    calls.remember(usage, snapshot)
+  }
   slot.call_id = Some(id)
   slot.declaration = Some(read_model_declaration(bound_receipt))
   calls.selected[id] = true
@@ -234,7 +313,7 @@ fn blind_link_coverage(
   if first != "link\tusage\trequest\tmetadata\treceipt" {
     raise InvalidAnswer("attempt links TSV line 1: unexpected header")
   }
-  let calls : LinkCalls = { selected: Map([]), facts: Map([]), }
+  let calls = LinkCalls::new(repeated_ledger_paths(lines))
   for i in 1..<lines.length() {
     let line = lines[i]
     if line.is_empty() {
