@@ -549,3 +549,55 @@ test "Windows folded slot names yield only to distinct existing files" {
     }
   }
 }
+
+///|
+test "existing request inputs with folded names distinct from the reference" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let set = dir + "/set.tsv"
+  let splits = dir + "/splits.tsv"
+  let plan = dir + "/plan.tsv"
+  let manifest = read_utf8(plan)
+  let declared = read_utf8(splits)
+  blind_path_test_plan(set, "left.json", "right.json")
+  let ref_name = "cell-Θ.dat"
+  let input_name = "cell-ϴ.dat"
+  write_blind_path_test_file(
+    dir + "/" + ref_name,
+    read_utf8(dir + "/reference.tsv"),
+  )
+  // Some filesystems resolve the two spellings to the same entry.
+  guard blind_answer_slot_status(dir + "/" + input_name) == "absent" else {
+    return
+  }
+  for file in ["source.txt", "prompt-a.txt", "prompt-b.txt"] {
+    write_blind_path_test_file(
+      dir + "/" + input_name,
+      read_utf8(dir + "/" + file),
+    )
+    for (name, template) in [(plan, manifest), (splits, declared)] {
+      let fields = template
+        .replace_all(old="reference.tsv", new=ref_name)
+        .replace_all(old=file, new=input_name)
+      write_blind_path_test_file(name, fields)
+    }
+    for strict in [false, true] {
+      ignore(load_blind_cohort(splits, set, require_empty=strict))
+    }
+  }
+}
+
+///|
+test "reference alias checks fall back to paths if either file is unidentified" {
+  let left : FixedArray[String] = ["path:cell", "win-file:1:11"]
+  let right : FixedArray[String] = ["path:cell", "win-file:1:12"]
+  let link : FixedArray[String] = ["path:other", "win-file:1:11"]
+  let unknown : FixedArray[String] = ["path:cell"]
+  let ordinary : FixedArray[String] = ["path:other", "file:1:60"]
+  assert_false(aliases_reference(left, right))
+  assert_true(aliases_reference(left, link))
+  assert_true(aliases_reference(left, unknown))
+  assert_true(aliases_reference(unknown, left))
+  assert_true(aliases_reference(ordinary, ["file:1:60"]))
+  assert_false(aliases_reference(ordinary, unknown))
+}

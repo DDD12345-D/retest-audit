@@ -1,5 +1,5 @@
 ///|
-extern "js" fn blind_answer_keys(file : String) -> FixedArray[String] =
+extern "js" fn blind_file_keys(file : String) -> FixedArray[String] =
   #| (file) => {
   #|   const fs = require("node:fs");
   #|   const path = require("node:path");
@@ -84,6 +84,29 @@ extern "js" fn blind_parent_keys(key : String) -> FixedArray[String] =
   #| }
 
 ///|
+/// Only present, ordinary files with a usable device and file identifier
+/// can override a collision of Windows folded names.
+fn windows_file_id(keys : FixedArray[String]) -> String? {
+  for key in keys {
+    if key.has_prefix("win-file:") {
+      return Some(key)
+    }
+  }
+  None
+}
+
+///|
+fn aliases_reference(
+  reference : FixedArray[String],
+  input : FixedArray[String],
+) -> Bool {
+  match (windows_file_id(reference), windows_file_id(input)) {
+    (Some(a), Some(b)) => a == b
+    _ => input.any(fn(key) { reference.contains(key) })
+  }
+}
+
+///|
 fn register_answer_path(
   seen : Map[String, Bool],
   path : String,
@@ -93,9 +116,8 @@ fn register_answer_path(
   // Windows folding can merge distinct files (K and K). Keep their folded
   // names for comparisons with unresolved slots, in either arrival order.
   // Preflight always reserves files (true) and required directories (false).
-  let keys = blind_answer_keys(path)
-  let identified = !require_empty &&
-    keys.any(fn(key) { key.has_prefix("win-file:") })
+  let keys = blind_file_keys(path)
+  let identified = !require_empty && windows_file_id(keys) is Some(_)
   for key in keys {
     if seen.get(key) is Some(true) ||
       (!identified && seen.get("known:" + key) is Some(true)) {

@@ -99,12 +99,10 @@ fn load_blind_trial(
   let reference = read_saved_file(reference_file, "blind reference")
   let path_a = resolve_batch_path(plan_path, prompt_a)
   let path_b = resolve_batch_path(plan_path, prompt_b)
-  let private_keys = blind_answer_keys(reference_file)
+  let private_keys = blind_file_keys(reference_file)
   for path in [source_file, path_a, path_b] {
-    for key in blind_answer_keys(path) {
-      if private_keys.contains(key) {
-        raise InvalidAnswer("blind request input aliases the reference file")
-      }
+    if aliases_reference(private_keys, blind_file_keys(path)) {
+      raise InvalidAnswer("blind request input aliases the reference file")
     }
   }
   let prompts = (
