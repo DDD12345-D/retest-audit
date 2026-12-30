@@ -519,3 +519,33 @@ test "blind scoring accepts separate identical files and rejects a late hard lin
   )
   assert_duplicate_blind_paths(splits, plan)
 }
+
+///|
+test "Windows folded slot names yield only to distinct existing files" {
+  guard blind_path_test_is_windows() else { return }
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let splits = dir + "/splits.tsv"
+  let set = dir + "/set.tsv"
+  let answer = read_utf8("fixtures/blind/response-b.json")
+  for (a, b) in [("K.json", "K.json"), ("Ω.json", "Ω.json")] {
+    write_blind_path_test_file(dir + "/" + a, answer)
+    for (left, right) in [(a, b), (b, a)] {
+      blind_path_test_plan(set, left, right)
+      assert_duplicate_blind_paths(splits, set)
+    }
+    // Some volumes resolve both spellings to the existing file.
+    if blind_answer_slot_status(dir + "/" + b) == "present" {
+      continue
+    }
+    write_blind_path_test_file(dir + "/" + b, answer)
+    for (left, right) in [(a, b), (b, a)] {
+      blind_path_test_plan(set, left, right)
+      let cohort = load_blind_cohort(splits, set)
+      let freeze = dir + "/freeze.json"
+      write_blind_path_test_file(freeze, cohort.freeze)
+      let (_, complete) = score_blind_cohort(cohort, freeze, None)
+      assert_true(complete)
+    }
+  }
+}

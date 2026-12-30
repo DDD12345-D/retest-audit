@@ -34,7 +34,10 @@ extern "js" fn blind_answer_keys(file : String) -> FixedArray[String] =
   #|   // The canonical path alone cannot identify two hard links.
   #|   try {
   #|     const stat = fs.statSync(file, { bigint: true });
-  #|     if (stat.isFile() && stat.ino !== 0n) keys.push("file:" + stat.dev + ":" + stat.ino);
+  #|     if (stat.isFile() && stat.ino !== 0n) {
+  #|       const known = process.platform === "win32" && stat.dev > 0n && stat.ino > 0n;
+  #|       keys.push((known ? "win-file:" : "file:") + stat.dev + ":" + stat.ino);
+  #|     }
   #|   } catch {
   #|     // Unreadable and missing answers are classified when scoring.
   #|   }
@@ -87,10 +90,15 @@ fn register_answer_path(
   at : String,
   require_empty~ : Bool = false,
 ) -> Unit raise AnswerError {
-  // true reserves a file. During empty-slot preflight, false records a
-  // directory required by a future answer, including resolved aliases.
-  for key in blind_answer_keys(path) {
-    if seen.get(key) is Some(true) {
+  // Windows folding can merge distinct files (K and K). Keep their folded
+  // names for comparisons with unresolved slots, in either arrival order.
+  // Preflight always reserves files (true) and required directories (false).
+  let keys = blind_answer_keys(path)
+  let identified = !require_empty &&
+    keys.any(fn(key) { key.has_prefix("win-file:") })
+  for key in keys {
+    if seen.get(key) is Some(true) ||
+      (!identified && seen.get("known:" + key) is Some(true)) {
       raise InvalidAnswer("\{at}: answer paths must be unique across slots")
     }
     if require_empty {
@@ -103,7 +111,11 @@ fn register_answer_path(
         seen[parent] = false
       }
     }
-    seen[key] = true
+    if identified && key.has_prefix("path:") {
+      seen["known:" + key] = true
+    } else {
+      seen[key] = true
+    }
   }
 }
 
