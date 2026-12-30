@@ -247,3 +247,68 @@ test "only repeated ledger paths are candidates for retaining parsed calls" {
   // A path hint cannot authorize reusing a different representation.
   assert_true(calls.find_snapshot({ ..file, content: "\n", }) is None)
 }
+
+///|
+test "a receipt and its score must refer to the same freeze bytes" {
+  let root = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(root)
+  let f = "fixtures/blind-set/"
+  let cohort = load_blind_cohort(f + "splits.tsv", f + "set.tsv")
+  let frozen = root + "/freeze"
+  let report = root + "/score"
+  let request = root + "/request"
+  let metadata = f + "simulated-attempt-meta.tsv"
+  let receipt_path = root + "/receipt"
+  let usage = UsageSnapshot::parse(
+    cohort,
+    read_saved_file(f + "usage-simulated.tsv", "usage TSV"),
+  )
+  for (initial, replacement) in [("", "\n"), ("\n", ""), ("\n", "\r\n")] {
+    write_blind_path_test_file(frozen, cohort.freeze + initial)
+    let (a, _) = score_blind_cohort(cohort, frozen, None)
+    write_blind_path_test_file(report, a)
+    let earlier = read_verified_blind_score(cohort, frozen, report)
+    write_blind_path_test_file(
+      request,
+      export_blind_request(cohort, frozen, "trial-005", "a") + "\n",
+    )
+    // Model a file replacement between score and receipt verification.
+    // Both representations are valid when used consistently.
+    write_blind_path_test_file(frozen, cohort.freeze + replacement)
+    let receipt = blind_response_receipt(
+      cohort,
+      frozen,
+      "trial-005",
+      "a",
+      request,
+      metadata,
+      None,
+    )
+    write_blind_path_test_file(receipt_path, receipt.stringify())
+    let (b, _) = score_blind_cohort(cohort, frozen, None)
+    write_blind_path_test_file(report, b)
+    let current = read_verified_blind_score(cohort, frozen, report)
+    assert_true(current.freeze_sha256 != earlier.freeze_sha256)
+    let link = fn(
+      score : VerifiedBlindScore,
+      replay : SavedFile?,
+    ) -> String raise AnswerError {
+      verify_blind_attempt(
+        cohort, frozen, score, usage, "sim-a3", request, metadata, receipt_path,
+        replay,
+      )
+    }
+    let good = link(current, None)
+    let saved = { content: good, sha256: sha256_utf8(good), }
+    assert_eq(link(current, Some(saved)), good)
+    for replay in [None, Some(saved)] {
+      let why = try {
+        ignore(link(earlier, replay))
+        abort("accepted a receipt from a different freeze")
+      } catch {
+        InvalidAnswer(message) => message
+      }
+      assert_eq(why, "response receipt belongs to another freeze")
+    }
+  }
+}

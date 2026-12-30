@@ -100,6 +100,11 @@ fn verify_blind_attempt(
     bound_id == call_id else {
     raise InvalidAnswer("response receipt must name the selected call_id")
   }
+  // Score verification and receipt replay read the freeze separately.
+  // Even equivalent JSON can refer to different archived bytes.
+  if fields.get("freeze_sha256") != Some(score.freeze_sha256) {
+    raise InvalidAnswer("response receipt belongs to another freeze")
+  }
   let matches = score.trials
     .iter()
     .any(fn(trial) {
