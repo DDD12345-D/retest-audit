@@ -11,9 +11,8 @@ pub fn compare_versions(
   first : Array[Row],
   second : Array[Row],
 ) -> String raise AuditError {
-  let a = evaluate(source, reference, first)
-  let b = evaluate(source, reference, second)
-  render_pair(a, b)
+  let prepared = prepare_reference(source, reference)
+  render_pair(prepared.evaluate(first), prepared.evaluate(second))
 }
 
 ///|

@@ -356,14 +356,52 @@ pub fn show_evidence(
 }
 
 ///|
+/// Prepared only for one comparison. The two answers share the reference
+/// evidence and its statistic. Findings and candidate statistics stay separate.
+priv struct ScoringReference {
+  rows : Array[Row]
+  by_key : Map[String, (Row, String)]
+  mut interaction : Result[Double, InteractionIssue]?
+}
+
+///|
+fn prepare_reference(
+  source : String,
+  rows : Array[Row],
+) -> ScoringReference raise AuditError {
+  { rows, by_key: index_reference(source, rows), interaction: None, }
+}
+
+///|
+fn ScoringReference::analyze(
+  self : ScoringReference,
+) -> Result[Double, InteractionIssue] {
+  if self.interaction is Some(cached) {
+    return cached
+  }
+  let result = analyze_interaction(self.rows)
+  self.interaction = Some(result)
+  result
+}
+
+///|
 pub fn evaluate(
   source : String,
   reference : Array[Row],
   candidate : Array[Row],
 ) -> Evaluation raise AuditError {
-  let ref_by_key = index_reference(source, reference)
+  prepare_reference(source, reference).evaluate(candidate)
+}
+
+///|
+fn ScoringReference::evaluate(
+  self : ScoringReference,
+  candidate : Array[Row],
+) -> Evaluation {
+  let reference = self.rows
+  let ref_by_key = self.by_key
   let candidates : Map[String, Array[Row]] = Map([])
-  let keys = reference.map(fn(row) { row.key() })
+  let keys = ref_by_key.keys().collect()
   for row in candidate {
     let key = row.key()
     match candidates.get(key) {
@@ -459,7 +497,7 @@ pub fn evaluate(
     "SUMMARY reference=\{reference.length()} candidate=\{candidate.length()} issues=\{issues} unit_equivalent=\{equivalents}",
   )
   let (interaction, line) = interaction_summary(
-    reference,
+    self,
     candidate,
     findings.any(fn(f) { f.blocks_interaction_comparison() }),
   )

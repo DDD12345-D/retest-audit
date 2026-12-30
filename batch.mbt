@@ -61,13 +61,12 @@ fn evaluate_batch(
       raise InvalidInput("duplicate batch trial ID: \{trial.id}")
     }
     ids[trial.id] = true
-    let (a, b) = (
-      evaluate(trial.source, trial.reference, trial.first),
-      evaluate(trial.source, trial.reference, trial.second),
-    ) catch {
+    let reference = prepare_reference(trial.source, trial.reference) catch {
       InvalidInput(message) =>
         raise InvalidInput("trial \{trial.id}: \{message}")
     }
+    let a = reference.evaluate(trial.first)
+    let b = reference.evaluate(trial.second)
     a_total = total_score(a_total, a.score)
     b_total = total_score(b_total, b.score)
     results.push((trial.id, a, b))

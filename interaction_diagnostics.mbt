@@ -42,7 +42,7 @@ fn InteractionIssue::code(self : InteractionIssue) -> String {
 // Keep the original wording for structural failures and name numeric
 // failures by side. A complete balanced table can still be out of range.
 fn interaction_summary(
-  reference : Array[Row],
+  reference : ScoringReference,
   candidate : Array[Row],
   key_mismatch : Bool,
 ) -> ((Double, Double)?, String) {
@@ -50,7 +50,7 @@ fn interaction_summary(
   if key_mismatch {
     return (None, unavailable)
   }
-  let a = analyze_interaction(reference)
+  let a = reference.analyze()
   let b = analyze_interaction(candidate)
   if a is Ok(x) && b is Ok(y) {
     return (

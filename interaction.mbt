@@ -36,26 +36,28 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
   if rows.is_empty() {
     return Err(EmptyRows)
   }
-  let ordered = rows.copy()
+  // Build the exact slash-delimited key once per row. Comparing the
+  // fields separately would change ordering when one is a prefix.
+  let ordered = rows.map(fn(row) { (row.key(), row) })
   ordered.sort_by(fn(a, b) {
-    let order = a.key().compare(b.key())
+    let order = a.0.compare(b.0)
     // A mixed duplicate already appears in the key findings. Keep its
     // unmeasured blocker visible even when two measured rows came first.
     if order != 0 {
       order
     } else {
-      match (a.exact_mm, b.exact_mm) {
+      match (a.1.exact_mm, b.1.exact_mm) {
         (None, Some(_)) => -1
         (Some(_), None) => 1
         _ => 0
       }
     }
   })
-  let first = ordered[0]
+  let first = ordered[0].1
   let part_totals : Map[String, Double] = Map([])
   let operator_totals : Map[String, Double] = Map([])
   let cells : Map[String, Map[String, DecimalReading]] = Map([])
-  for row in ordered {
+  for (_, row) in ordered {
     guard row.exact_mm is Some(mm) else { return Err(Unmeasured(row)) }
     let key = "\{row.part}|\{row.operator}"
     let cell = match cells.get(key) {
