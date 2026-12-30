@@ -318,3 +318,55 @@ test "interaction avoids rounding each tiny squared residual to a subnormal" {
     }
   }
 }
+
+///|
+test "a full score can have a numeric blocker on just one side" {
+  let normal = one_nonzero_measurement(2, "0", 0)
+  let candidate = one_nonzero_measurement(2, "1e-162", 0)
+  let reference = Array::makei(8, i => { ..normal[i], source_line: i + 1, })
+  let source = "a\nb\nc\nd\ne\nf\ng\nh"
+  let result = evaluate(source, reference, candidate)
+  assert_eq(result.score.correct_keys, 8)
+  assert_eq(result.score.issue_count, 0)
+  assert_eq(result.interaction, None)
+  assert_true(
+    result.report.contains(
+      "INTERACTION_MS unavailable: candidate=UNDERFLOW_MEAN_SQUARE",
+    ),
+  )
+  assert_true(!result.report.contains("requires matching keys"))
+  assert_true(result.report.contains("--explain-interaction"))
+  let pair = compare_versions(source, reference, normal, candidate)
+  assert_true(pair.contains("DELTA correct=0 denominator=8"))
+  assert_true(pair.contains("candidate=UNDERFLOW_MEAN_SQUARE"))
+  assert_true(!pair.contains("reference=UNDERFLOW_MEAN_SQUARE"))
+  let explanation = explain_interaction(source, reference, candidate)
+  assert_true(explanation.stringify().contains("UNDERFLOW_MEAN_SQUARE"))
+  assert_true(!result.as_json().stringify().contains("--explain-interaction"))
+}
+
+///|
+test "numeric blockers retain both sides and unchanged structural reports" {
+  let tiny = one_nonzero_measurement(2, "1e-400", 1)
+  let reference = Array::makei(8, i => { ..tiny[i], source_line: i + 1, })
+  let source = "a\nb\nc\nd\ne\nf\ng\nh"
+  let large = one_nonzero_measurement(2, "1e160", 0)
+  let pair = evaluate(source, reference, large)
+  assert_true(
+    pair.report.contains(
+      "reference=CELL_TOTAL_OUT_OF_RANGE candidate=NONFINITE_MEAN_SQUARE",
+    ),
+  )
+  let normal = one_nonzero_measurement(2, "4", 7)
+  let swapped = compare(source, reference, normal)
+  assert_true(swapped.contains("reference=CELL_TOTAL_OUT_OF_RANGE"))
+  assert_true(!swapped.contains("candidate=NONFINITE_MEAN_SQUARE"))
+  let missing = normal.copy()
+  ignore(missing.pop())
+  let incomplete = compare(source, reference, missing)
+  assert_true(
+    incomplete.contains(
+      "INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates",
+    ),
+  )
+}

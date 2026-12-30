@@ -22,25 +22,89 @@ fn interaction_row_issue(code : String, row : Row) -> Json {
 }
 
 ///|
-fn InteractionIssue::as_json(self : InteractionIssue) -> Json {
+fn InteractionIssue::code(self : InteractionIssue) -> String {
   match self {
-    EmptyRows => Json::object({ "code": Json::string("EMPTY_ROWS") })
-    Unmeasured(row) => interaction_row_issue("UNMEASURED", row)
-    DuplicateRepeat(row) => interaction_row_issue("DUPLICATE_REPEAT", row)
+    EmptyRows => "EMPTY_ROWS"
+    Unmeasured(_) => "UNMEASURED"
+    DuplicateRepeat(_) => "DUPLICATE_REPEAT"
+    TooFewLevels(_, _) => "TOO_FEW_LEVELS"
+    MissingCrossing(_, _) => "MISSING_CROSSING"
+    RepeatSetMismatch(_, _, _, _, _) => "REPEAT_SET_MISMATCH"
+    TooFewRepeats(_, _) => "TOO_FEW_REPEATS"
+    NonfiniteMeanSquare => "NONFINITE_MEAN_SQUARE"
+    UnderflowMeanSquare => "UNDERFLOW_MEAN_SQUARE"
+    ContrastOutOfRange(_, _, _) => "CONTRAST_OUT_OF_RANGE"
+    CellTotalOutOfRange(_, _) => "CELL_TOTAL_OUT_OF_RANGE"
+  }
+}
+
+///|
+// Keep the original wording for structural failures and name numeric
+// failures by side. A complete balanced table can still be out of range.
+fn interaction_summary(
+  reference : Array[Row],
+  candidate : Array[Row],
+  key_mismatch : Bool,
+) -> ((Double, Double)?, String) {
+  let unavailable = "INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates"
+  if key_mismatch {
+    return (None, unavailable)
+  }
+  let a = analyze_interaction(reference)
+  let b = analyze_interaction(candidate)
+  if a is Ok(x) && b is Ok(y) {
+    return (
+      Some((x, y)),
+      "INTERACTION_MS reference=\{x} candidate=\{y} unit=mm^2",
+    )
+  }
+  let issues : Array[String] = []
+  let mut numeric = false
+  for (side, result) in [("reference", a), ("candidate", b)] {
+    if result is Err(issue) {
+      match issue {
+        NonfiniteMeanSquare
+        | UnderflowMeanSquare
+        | ContrastOutOfRange(_, _, _)
+        | CellTotalOutOfRange(_, _) => numeric = true
+        _ => ()
+      }
+      issues.push("\{side}=\{issue.code()}")
+    }
+  }
+  if numeric {
+    (
+      None,
+      "INTERACTION_MS unavailable: " +
+      issues.join(" ") +
+      " (see --explain-interaction)",
+    )
+  } else {
+    (None, unavailable)
+  }
+}
+
+///|
+fn InteractionIssue::as_json(self : InteractionIssue) -> Json {
+  let code = self.code()
+  match self {
+    EmptyRows => Json::object({ "code": Json::string(code) })
+    Unmeasured(row) => interaction_row_issue(code, row)
+    DuplicateRepeat(row) => interaction_row_issue(code, row)
     TooFewLevels(parts, operators) =>
       Json::object({
-        "code": Json::string("TOO_FEW_LEVELS"),
+        "code": Json::string(code),
         "parts": Json::number(parts.to_double()),
         "operators": Json::number(operators.to_double()),
       })
     MissingCrossing(part, operator) =>
       Json::object({
-        "code": Json::string("MISSING_CROSSING"),
+        "code": Json::string(code),
         "cell": interaction_cell(part, operator),
       })
     RepeatSetMismatch(part, operator, template, expected, actual) =>
       Json::object({
-        "code": Json::string("REPEAT_SET_MISMATCH"),
+        "code": Json::string(code),
         "cell": interaction_cell(part, operator),
         "template_cell": interaction_cell(template.part, template.operator),
         "expected_repeats": Json::array(expected.map(Json::string)),
@@ -48,23 +112,21 @@ fn InteractionIssue::as_json(self : InteractionIssue) -> Json {
       })
     TooFewRepeats(row, repeats) =>
       Json::object({
-        "code": Json::string("TOO_FEW_REPEATS"),
+        "code": Json::string(code),
         "cell": interaction_cell(row.part, row.operator),
         "repeats": Json::number(repeats.to_double()),
       })
-    NonfiniteMeanSquare =>
-      Json::object({ "code": Json::string("NONFINITE_MEAN_SQUARE") })
-    UnderflowMeanSquare =>
-      Json::object({ "code": Json::string("UNDERFLOW_MEAN_SQUARE") })
+    NonfiniteMeanSquare => Json::object({ "code": Json::string(code) })
+    UnderflowMeanSquare => Json::object({ "code": Json::string(code) })
     ContrastOutOfRange(part, operator, repeat) =>
       Json::object({
-        "code": Json::string("CONTRAST_OUT_OF_RANGE"),
+        "code": Json::string(code),
         "cell": interaction_cell(part, operator),
         "repeat": Json::string(repeat),
       })
     CellTotalOutOfRange(part, operator) =>
       Json::object({
-        "code": Json::string("CELL_TOTAL_OUT_OF_RANGE"),
+        "code": Json::string(code),
         "cell_scope": Json::string("four_cell_contrast_total"),
         "cell": interaction_cell(part, operator),
       })

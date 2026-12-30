@@ -458,25 +458,12 @@ pub fn evaluate(
   output.push(
     "SUMMARY reference=\{reference.length()} candidate=\{candidate.length()} issues=\{issues} unit_equivalent=\{equivalents}",
   )
-  let statistics = if !findings.any(fn(finding) {
-      finding.blocks_interaction_comparison()
-    }) {
-    (interaction_ms(reference), interaction_ms(candidate))
-  } else {
-    (None, None)
-  }
-  let interaction = match statistics {
-    (Some(a), Some(b)) => {
-      output.push("INTERACTION_MS reference=\{a} candidate=\{b} unit=mm^2")
-      Some((a, b))
-    }
-    _ => {
-      output.push(
-        "INTERACTION_MS unavailable: requires matching keys and complete balanced valid replicates",
-      )
-      None
-    }
-  }
+  let (interaction, line) = interaction_summary(
+    reference,
+    candidate,
+    findings.any(fn(f) { f.blocks_interaction_comparison() }),
+  )
+  output.push(line)
   {
     score: {
       reference_keys: reference.length(),

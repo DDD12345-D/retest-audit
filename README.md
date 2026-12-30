@@ -32,13 +32,13 @@ moon run --frozen --target js -j 1 cmd/audit -- --explain-interaction fixtures/i
 
 ## 安装和版本
 
-本页对应 0.1.8，使用 MoonBit RC3 构建和测试。本版修正极端读数在交互均方计算中出现的中间溢出和过早下溢。逐键判分仍采用绝对差不超过 10⁻⁹ mm 的规则。极端数值报告的重放方法见[迁移说明](CHANGELOG.md)。
+本页对应 0.1.9。普通文本报告现在会标出均方数值越界的一侧。看到 `candidate=UNDERFLOW_MEAN_SQUARE` 时，答卷得分仍然有效，极小的正均方无法用双精度浮点数表示。用 `--explain-interaction` 查看两侧原因。逐键判分仍采用绝对差不超过 10⁻⁹ mm 的规则。详见[更新记录](CHANGELOG.md)。
 
 [Mooncakes 模块](https://mooncakes.io/docs/DDD12345-D/retest-audit) 提供库安装。在消费项目的模块根目录执行：
 
 ```sh
 moon update
-moon add DDD12345-D/retest-audit@0.1.8
+moon add DDD12345-D/retest-audit@0.1.9
 ```
 
 在使用该库的 `moon.pkg` 中添加 `import { "DDD12345-D/retest-audit" @audit, }`。库可在 JS 和 Wasm 使用，[消费示例](docs/命令参考.md)演示如何调用 `@audit.evaluate`。离线 CLI 使用 JS 和 Node.js，请从源码根目录运行。
@@ -143,7 +143,7 @@ printf '%s\n' "$run"
 
 ## 如何解读 107、108 的重放结果
 
-[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 至 0.1.8 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
+[十二月原始档案与复现命令](docs/holdout-107-108/README.md)保留了两组合成原文和操作者留存的四份答卷。原实验使用 0.1.0（`26631a3`），可用 0.1.1 至 0.1.9 重放。两版提示词在 107 各答对 8/8，在 108 各答对 6/6。107 的两份答卷逐字节相同。两组平局不足以判断提示词优劣或推断生产环境准确率。
 
 原档案中“独立留出”和“收答前人工核准”沿用当时的操作者记录，复核时请注意以下证据边界：
 
