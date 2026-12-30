@@ -12,37 +12,59 @@ priv struct BlindTrial {
 }
 
 ///|
-fn contains_answer(text : String, row : @ledger.Row, identity : String) -> Bool {
-  let prefix = "\{row.part}\t\{row.operator}\t\{row.repeat}\t"
-  if !text.contains(prefix) {
-    return false
-  }
-  // Leading whitespace belongs to the part ID, even on the first line.
-  for line in text.split("\n") {
-    guard line.strip_prefix(prefix) is Some(tail) else { continue }
-    let fields = tail.split("\t").collect()
-    if fields.length() < 2 {
-      continue
+/// Check the same complete TSV fields as the answer parser. Index the
+/// validated keys once instead of searching the entire original text
+/// for every reference row. Spaces in each of the three keys are data.
+fn checked_reference_identity(
+  rows : Array[@ledger.Row],
+  texts : Array[String],
+) -> String raise AnswerError {
+  let records = rows.map(fn(row) { row.exact_identity() })
+  if texts.any(fn(text) { text.contains("\t") }) {
+    let index : Map[String, Int32] = Map([])
+    for i, row in rows {
+      index["\{row.part}\t\{row.operator}\t\{row.repeat}"] = i
     }
-    let raw = fields[0].trim().to_owned()
-    let value = if raw == "null" { "未测" } else { raw }
-    let unit = fields[1].trim()
-    for u in ["mm", "cm", "um"] {
-      if unit != u {
+    let mut first = rows.length()
+    for text in texts {
+      if !text.contains("\t") {
         continue
       }
-      let candidate = @ledger.parse_table(
-        "part\toperator\trepeat\tvalue\tunit\n" + prefix + value + "\t" + u,
-        reference=false,
-      ) catch {
-        @ledger.InvalidInput(_) => continue
-      }
-      if candidate[0].exact_identity() == identity {
-        return true
+      for line in text.split("\n") {
+        guard line.split("\t").take(5).collect()
+          is [part, operator, rep, raw, unit] else {
+          continue
+        }
+        let name = unit.trim()
+        if name != "mm" && name != "cm" && name != "um" {
+          continue
+        }
+        let key = "\{part}\t\{operator}\t\{rep}"
+        guard index.get(key) is Some(i) && i < first else { continue }
+        let word = raw.trim().to_owned()
+        let value = if word == "null" { "未测" } else { word }
+        let candidate = @ledger.parse_table(
+          "part\toperator\trepeat\tvalue\tunit\n\{key}\t\{value}\t\{name}",
+          reference=false,
+        ) catch {
+          @ledger.InvalidInput(_) => continue
+        }
+        if candidate[0].exact_identity() == records[i] {
+          first = i
+        }
       }
     }
+    // Keep the diagnostic in reference order even if the prompts or
+    // source list the offending keys in a different order.
+    if first < rows.length() {
+      raise InvalidAnswer(
+        "blind request contains reference data from record \{first + 1}",
+      )
+    }
   }
-  false
+  // Line numbers and quotations are not part of the measured values.
+  records.sort()
+  sha256_utf8(records.join("\n"))
 }
 
 ///|
@@ -131,21 +153,7 @@ fn load_blind_trial(
   } catch {
     @ledger.InvalidInput(message) => raise InvalidAnswer(message)
   }
-  // Exclude line numbers and quotations so moving the evidence does not
-  // turn the same set of keyed measurements into an independent replicate.
-  let records : Array[String] = []
-  for i, row in rows {
-    let record = row.exact_identity()
-    if contains_answer(a, row, record) ||
-      contains_answer(b, row, record) ||
-      contains_answer(source_text, row, record) {
-      raise InvalidAnswer(
-        "blind request contains reference data from record \{i + 1}",
-      )
-    }
-    records.push(record)
-  }
-  records.sort()
+  let reference_identity = checked_reference_identity(rows, [a, b, source_text])
   let freeze = Json::object({
     "schema_version": Json::number(1.0),
     "trial_id": Json::string(id),
@@ -167,7 +175,7 @@ fn load_blind_trial(
     group,
     mode,
     source: source.content,
-    reference_identity: sha256_utf8(records.join("\n")),
+    reference_identity,
     reference: rows,
     prompts,
     prompt_hashes: (prompts.0.sha256, prompts.1.sha256),

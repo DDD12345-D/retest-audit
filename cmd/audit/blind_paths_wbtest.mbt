@@ -601,3 +601,68 @@ test "reference alias checks fall back to paths if either file is unidentified" 
   assert_true(aliases_reference(ordinary, ["file:1:60"]))
   assert_false(aliases_reference(ordinary, unknown))
 }
+
+///|
+test "pasted rows are reported in reference order across all inputs" {
+  let dir = create_blind_path_fixture(false)
+  defer drop_blind_path_fixture(dir)
+  let split = dir + "/splits.tsv"
+  let set = dir + "/set.tsv"
+  blind_path_test_plan(set, "a.json", "b.json")
+  let source = dir + "/source.txt"
+  let original = read_utf8(source)
+  let a = dir + "/prompt-a.txt"
+  let b = dir + "/prompt-b.txt"
+  let message = fn() -> String {
+    try {
+      ignore(load_blind_cohort(split, set, require_empty=true))
+      abort("pasted reference rows went unnoticed")
+    } catch {
+      InvalidAnswer(text) => text
+    }
+  }
+  write_blind_path_test_file(
+    a, "T7\t辛\t2\t18\tmm\r\nT7\t辛\t1\t0\tcm\nT7\t辛\t1\t12\tmm\t4",
+  )
+  write_blind_path_test_file(b, "T7\t庚\t2\t null \t cm \r\n")
+  assert_eq(
+    message(),
+    "blind set line 2: blind request contains reference data from record 2",
+  )
+  write_blind_path_test_file(source, original + "\nT7\t庚\t1\t-0\tum")
+  assert_eq(
+    message(),
+    "blind set line 2: blind request contains reference data from record 1",
+  )
+  write_blind_path_test_file(source, original)
+  write_blind_path_test_file(b, "T7\t庚\t2\t\nT7\t庚\t2\tnull\tmmx")
+  assert_eq(
+    message(),
+    "blind set line 2: blind request contains reference data from record 3",
+  )
+}
+
+///|
+test "a line with a matching key may precede a valid converted record" {
+  let rows = @ledger.parse_table(
+    read_utf8("fixtures/blind/reference.tsv"),
+    reference=true,
+  )
+  let noise = "T7\t辛\t1\tbogus\tmm\nT7\t辛\t1\t12.0000000004\tmm\nT7\t辛\t1\t12\tmmx"
+  let clean = checked_reference_identity(rows, ["plain", noise, ""])
+  let reversed = [rows[3], rows[2], rows[1], rows[0]]
+  assert_eq(checked_reference_identity(reversed, ["", "", noise]), clean)
+  let error = try {
+    ignore(
+      checked_reference_identity(rows, [
+        noise + "\nT7\t辛\t1\t12000\tum",
+        "",
+        "",
+      ]),
+    )
+    abort("converted reading was missed")
+  } catch {
+    InvalidAnswer(text) => text
+  }
+  assert_eq(error, "blind request contains reference data from record 3")
+}
