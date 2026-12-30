@@ -123,6 +123,7 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
     return Err(TooFewRepeats(first, repeats))
   }
   let centered_cells : Array[(String, String, Double)] = []
+  let mut largest = 0.0
   for part, _ in part_totals {
     let part_anchor = cells["\{part}|\{first.operator}"]
     for operator, _ in operator_totals {
@@ -145,32 +146,44 @@ fn analyze_interaction(rows : Array[Row]) -> Result[Double, InteractionIssue] {
         is Some(cell_total) else {
         return Err(CellTotalOutOfRange(part, operator))
       }
+      largest = largest.max(cell_total.abs())
       centered_cells.push((part, operator, cell_total))
     }
   }
+  // The anchor row and column are zero, so all totals vanish exactly
+  // iff the interaction vanishes. Scale before squaring at either extreme:
+  // the result may fit even if a square or the sum before division does not.
+  if largest == 0.0 {
+    return Ok(0.0)
+  }
+  // Keep ordinary calculations unchanged. Squaring values in this interval
+  // leaves over 25 decimal orders of headroom at both ends of binary64.
+  let scale = if largest < 1.0e-140 || largest > 1.0e140 {
+    largest
+  } else {
+    1.0
+  }
   let mut total = 0.0
-  for (part, operator, cell_total) in centered_cells {
+  for (part, operator, raw_total) in centered_cells {
+    let cell_total = raw_total / scale
     part_totals[part] = part_totals[part] + cell_total
     operator_totals[operator] = operator_totals[operator] + cell_total
     total += cell_total
   }
   let grand = total / rows.length().to_double()
   let mut sum = 0.0
-  // The anchor row and column are zero, so a nonzero contrast total
-  // implies nonzero interaction even if division erases every residual.
-  let mut nonzero_contrast = false
-  for (part, operator, cell_total) in centered_cells {
+  for (part, operator, raw_total) in centered_cells {
+    let cell_total = raw_total / scale
     let residual = cell_total / repeats.to_double() -
       part_totals[part] / (o * repeats).to_double() -
       operator_totals[operator] / (p * repeats).to_double() +
       grand
     sum += residual * residual
-    if cell_total != 0.0 {
-      nonzero_contrast = true
-    }
   }
-  let mean_square = repeats.to_double() * sum / ((p - 1) * (o - 1)).to_double()
-  if mean_square == 0.0 && nonzero_contrast {
+  let normalized = repeats.to_double() * sum / ((p - 1) * (o - 1)).to_double()
+  // Multiply separately: scale * scale may itself overflow or underflow.
+  let mean_square = normalized * scale * scale
+  if mean_square == 0.0 {
     Err(UnderflowMeanSquare)
   } else if mean_square.is_finite() {
     Ok(mean_square)

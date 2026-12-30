@@ -270,3 +270,51 @@ test "opposing repeat contrasts are summed exactly before rounding" {
     )
   }
 }
+
+///|
+fn one_nonzero_measurement(
+  levels : Int32,
+  value : String,
+  at : Int32,
+) -> Array[Row] raise AuditError {
+  let records = Array::makei(levels * levels * 2, i => {
+    let reading = if i == at { value } else { "0" }
+    "\{i / (levels * 2)}\t\{i / 2 % levels}\t\{i % 2}\t\{reading}\tmm"
+  })
+  parse_table(
+    "part\toperator\trepeat\tvalue\tunit\n" + records.join("\n"),
+    reference=false,
+  )
+}
+
+///|
+test "interaction divides by its degrees of freedom before restoring large units" {
+  // One nonzero observation x in p by q cells with r repeats gives x²/(p*q*r).
+  for i in [0, 5, 12, 17] {
+    let rows = one_nonzero_measurement(3, "3e154", i)
+    guard interaction_ms(rows) is Some(ms) else {
+      abort("5e307 is within range")
+    }
+    assert_true((ms / 1.0e307 - 5.0).abs() < 1.0e-12)
+  }
+  assert_true(
+    analyze_interaction(one_nonzero_measurement(3, "1e156", 17))
+    is Err(NonfiniteMeanSquare),
+  )
+}
+
+///|
+test "interaction avoids rounding each tiny squared residual to a subnormal" {
+  // Compare in units of the smallest positive binary64 to avoid a loose absolute tolerance.
+  let unit = @string.parse_double("5e-324")
+  assert_true(unit > 0.0)
+  for (value, units) in [("1e-161", 3.0), ("-1.4e-161", 5.0)] {
+    for i in [0, 3, 4, 7] {
+      let rows = one_nonzero_measurement(2, value, i)
+      guard interaction_ms(rows) is Some(ms) else {
+        abort("the final mean square is representable")
+      }
+      assert_eq(ms / unit, units)
+    }
+  }
+}
