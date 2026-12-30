@@ -15,10 +15,11 @@ fn check_blind_attempt(
     Some(path) => Some(read_saved_file(path, "attempt link report"))
     None => None
   }
-  verify_blind_attempt(
+  let (link, _) = verify_blind_attempt(
     cohort, freeze, score, usage_path, call_id, request, metadata, receipt_path,
     archived_link,
   )
+  link
 }
 
 ///|
@@ -59,7 +60,7 @@ fn verify_blind_attempt(
   metadata : String,
   receipt_path : String,
   replay : SavedFile?,
-) -> String raise AnswerError {
+) -> (String, Array[UsageCall]) raise AnswerError {
   let usage = read_saved_file(usage_path, "usage TSV")
   let calls = load_blind_usage(cohort, usage.content)
   guard calls.iter().find_first(fn(call) { call.id == call_id })
@@ -121,7 +122,7 @@ fn verify_blind_attempt(
   if replay is Some(archived_link) {
     let saved = archived_link.content.trim_end().to_owned()
     if saved == legacy {
-      return legacy
+      return (legacy, calls)
     }
     if saved != result {
       raise InvalidAnswer(
@@ -129,5 +130,5 @@ fn verify_blind_attempt(
       )
     }
   }
-  result
+  (result, calls)
 }

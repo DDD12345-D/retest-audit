@@ -50,12 +50,84 @@ fn link_slots(score : VerifiedBlindScore) -> Array[LinkSlot] raise AnswerError {
 }
 
 ///|
+/// An attempt authenticates one ledger snapshot. Across a batch, a call
+/// may appear in several snapshots, but only one slot may select it.
+priv struct LinkCalls {
+  selected : Map[String, Bool]
+  facts : Map[String, UsageCall]
+}
+
+///|
+/// Compare parsed counts without narrowing them to floating point. A
+/// missing value can be filled in, but cannot erase an earlier observation.
+fn reconcile_tokens(
+  prior : @bigint.BigInt?,
+  current : @bigint.BigInt?,
+  field : String,
+  line : Int32,
+) -> @bigint.BigInt? raise AnswerError {
+  match (prior, current) {
+    (Some(x), Some(y)) if x != y =>
+      raise InvalidAnswer(
+        "usage TSV line \{line}: conflicting \{field} for the same call_id across ledgers",
+      )
+    (None, _) => current
+    _ => prior
+  }
+}
+
+///|
+fn LinkCalls::include_snapshot(
+  self : LinkCalls,
+  calls : Array[UsageCall],
+) -> Unit raise AnswerError {
+  for row in calls {
+    guard self.facts.get(row.id) is Some(prior) else {
+      self.facts[row.id] = row
+      continue
+    }
+    let conflict = if prior.trial != row.trial {
+      "trial_id"
+    } else if prior.variant != row.variant {
+      "variant"
+    } else if prior.status != row.status {
+      "status"
+    } else if prior.retry_of != row.retry_of {
+      "retry_of"
+    } else {
+      ""
+    }
+    if conflict != "" {
+      raise InvalidAnswer(
+        "usage TSV line \{row.line}: conflicting \{conflict} for the same call_id across ledgers",
+      )
+    }
+    let input_tokens = reconcile_tokens(
+      prior.input_tokens,
+      row.input_tokens,
+      "input_tokens",
+      row.line,
+    )
+    let output_tokens = reconcile_tokens(
+      prior.output_tokens,
+      row.output_tokens,
+      "output_tokens",
+      row.line,
+    )
+    if (prior.input_tokens is None && input_tokens is Some(_)) ||
+      (prior.output_tokens is None && output_tokens is Some(_)) {
+      self.facts[row.id] = { ..prior, input_tokens, output_tokens, }
+    }
+  }
+}
+
+///|
 fn replay_slot_link(
   cohort : BlindCohort,
   freeze : String,
   score : VerifiedBlindScore,
   slots : Array[LinkSlot],
-  seen_calls : Map[String, Bool],
+  calls : LinkCalls,
   manifest : String,
   fields : Array[String],
 ) -> Unit raise AnswerError {
@@ -99,25 +171,24 @@ fn replay_slot_link(
   if slot.call_id is Some(_) {
     raise InvalidAnswer("repeated attempt link for the same scored slot")
   }
-  if seen_calls.get(id) is Some(_) {
+  if calls.selected.get(id) is Some(_) {
     raise InvalidAnswer("repeated call_id across attempt links")
   }
-  ignore(
-    verify_blind_attempt(
-      cohort,
-      freeze,
-      score,
-      resolve_batch_path(manifest, usage),
-      id,
-      resolve_batch_path(manifest, request),
-      resolve_batch_path(manifest, metadata),
-      resolve_batch_path(manifest, receipt),
-      Some(archived),
-    ),
+  let (_, snapshot) = verify_blind_attempt(
+    cohort,
+    freeze,
+    score,
+    resolve_batch_path(manifest, usage),
+    id,
+    resolve_batch_path(manifest, request),
+    resolve_batch_path(manifest, metadata),
+    resolve_batch_path(manifest, receipt),
+    Some(archived),
   )
+  calls.include_snapshot(snapshot)
   slot.call_id = Some(id)
   slot.declaration = Some(read_model_declaration(bound_receipt))
-  seen_calls[id] = true
+  calls.selected[id] = true
 }
 
 ///|
@@ -163,14 +234,14 @@ fn blind_link_coverage(
   if first != "link\tusage\trequest\tmetadata\treceipt" {
     raise InvalidAnswer("attempt links TSV line 1: unexpected header")
   }
-  let seen_calls : Map[String, Bool] = Map([])
+  let calls : LinkCalls = { selected: Map([]), facts: Map([]), }
   for i in 1..<lines.length() {
     let line = lines[i]
     if line.is_empty() {
       continue
     }
     let fields = line.split("\t").map(fn(field) { field.to_owned() }).collect()
-    replay_slot_link(cohort, freeze, score, slots, seen_calls, manifest, fields) catch {
+    replay_slot_link(cohort, freeze, score, slots, calls, manifest, fields) catch {
       InvalidAnswer(message) =>
         raise InvalidAnswer("attempt links TSV line \{i + 1}: \{message}")
     }
